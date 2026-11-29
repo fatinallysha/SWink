@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Navigate,
   Route,
@@ -6,12 +6,15 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import AdminPage from "./AdminPage.jsx";
+import { fetchCurrentUser, logout } from "./authApi.js";
 import {
   Card,
   DestructiveButton,
   ErrorBanner,
   FileUploadZone,
   FormFieldWrapper,
+  LoadingSpinner,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -19,6 +22,10 @@ import {
   TextInput,
 } from "./components.jsx";
 import CustomerDashboard from "./CustomerDashboard.jsx";
+import { todayText } from "./dates.js";
+import LoginPage from "./LoginPage.jsx";
+import RegisterPage from "./RegisterPage.jsx";
+import UserMenu from "./UserMenu.jsx";
 
 const serviceOptions = [
   "Clothing",
@@ -78,7 +85,7 @@ const serviceFields = {
   ],
 };
 
-const customerFieldNames = ["name", "company", "phoneNumber", "address", "remark"];
+const customerFieldNames = ["name", "company", "phoneNumber", "address", "neededBy", "remark"];
 
 async function submitQuotationRequest(formData) {
   let response;
@@ -99,27 +106,91 @@ async function submitQuotationRequest(formData) {
 
 function App() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Ignore capitals and a final slash, the same way the routes below do.
+  const pathname = location.pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  // undefined while we check who is logged in, null when nobody is.
+  const [user, setUser] = useState(undefined);
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+
+  useEffect(() => {
+    // Keep a newer login if it finishes before this first check does.
+    const keepNewer = (found) =>
+      setUser((current) => (current === undefined ? found : current));
+    fetchCurrentUser().then(keepNewer).catch(() => keepNewer(null));
+  }, []);
+
+  // Send people to the right page for their account.
+  useEffect(() => {
+    if (user === undefined) return;
+    let target;
+    if (isAuthPage && user) {
+      target = user.role === "admin" ? "/admin" : "/";
+    } else if (isAdminPath && user?.role !== "admin") {
+      target = user ? "/" : "/login";
+    }
+    if (target) navigate(target, { replace: true });
+  }, [user, isAuthPage, isAdminPath, navigate]);
+
+  async function handleLogout() {
+    await logout();
+    setUser(null);
+    navigate("/login");
+  }
+
+  const userMenu = (
+    <UserMenu
+      user={user}
+      onNavigate={navigate}
+      onLogout={handleLogout}
+      showAdminLink={!isAdminPath}
+    />
+  );
+  const authProps = { onLogin: setUser, onNavigate: navigate };
+
   return (
     <Routes>
-      <Route path="/" element={<CustomerDashboard />} />
-      <Route path="/dashboard/*" element={<CustomerDashboard />} />
+      <Route path="/" element={<CustomerDashboard userMenu={userMenu} />} />
+      <Route path="/dashboard/*" element={<CustomerDashboard userMenu={userMenu} />} />
       <Route
         path="/request-quotation"
         element={
           <QuotationRequestPage
+            userMenu={userMenu}
             onSubmitSuccess={() =>
               navigate("/quotation-success", { replace: true })
             }
           />
         }
       />
-      <Route path="/quotation-success" element={<SuccessPage />} />
+      <Route path="/quotation-success" element={<SuccessPage userMenu={userMenu} />} />
+      <Route path="/login" element={user ? <PageLoading /> : <LoginPage {...authProps} />} />
+      <Route path="/register" element={user ? <PageLoading /> : <RegisterPage {...authProps} />} />
+      <Route
+        path="/admin/*"
+        element={
+          user?.role === "admin" ? (
+            <AdminPage user={user} userMenu={userMenu} pathname={pathname} onNavigate={navigate} />
+          ) : (
+            <PageLoading />
+          )
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
 
-function QuotationRequestPage({ onSubmitSuccess }) {
+function PageLoading() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background text-primary">
+      <LoadingSpinner />
+    </main>
+  );
+}
+
+function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   const navigate = useNavigate();
   const location = useLocation();
   const draft = location.state?.quotationDraft;
@@ -135,6 +206,7 @@ function QuotationRequestPage({ onSubmitSuccess }) {
     company: "",
     phoneNumber: "",
     address: "",
+    neededBy: "",
     remark: "",
   });
   const [customerTouched, setCustomerTouched] = useState(draft?.customerTouched || {});
@@ -207,6 +279,12 @@ function QuotationRequestPage({ onSubmitSuccess }) {
 
     if (values.address.trim().length < 10) {
       nextErrors.address = "Address must be at least 10 characters";
+    }
+
+    if (!values.neededBy) {
+      nextErrors.neededBy = "Choose the date you need your order";
+    } else if (values.neededBy < todayText()) {
+      nextErrors.neededBy = "The date cannot be in the past";
     }
     return nextErrors;
   }
@@ -285,6 +363,7 @@ function QuotationRequestPage({ onSubmitSuccess }) {
     formData.append("company", customerDetails.company.trim());
     formData.append("phoneNumber", customerDetails.phoneNumber);
     formData.append("address", customerDetails.address.trim());
+    formData.append("neededBy", customerDetails.neededBy);
     formData.append("remark", customerDetails.remark.trim());
 
     setSubmitting(true);
@@ -301,7 +380,7 @@ function QuotationRequestPage({ onSubmitSuccess }) {
   return (
     <main className="min-h-screen bg-background px-4 pb-10 pt-3 text-text-primary sm:px-6 sm:pt-6">
       <div className="mx-auto w-full max-w-[720px]">
-        <PageHeader onBack={returnToDashboard} />
+        <PageHeader onBack={returnToDashboard} userMenu={userMenu} />
 
         <div className="pb-6 pt-7 sm:pt-9">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -565,6 +644,19 @@ function QuotationRequestPage({ onSubmitSuccess }) {
                 error={customerTouched.address ? customerErrors.address : undefined}
               />
               <TextInput
+                label="Needed By"
+                name="neededBy"
+                type="date"
+                min={todayText()}
+                required
+                helperText="The date you need your order"
+                className="[color-scheme:dark]"
+                value={customerDetails.neededBy}
+                onChange={updateCustomerField}
+                onBlur={() => setCustomerTouched((current) => ({ ...current, neededBy: true }))}
+                error={customerTouched.neededBy ? customerErrors.neededBy : undefined}
+              />
+              <TextInput
                 label="Remark"
                 name="remark"
                 as="textarea"
@@ -596,13 +688,13 @@ function QuotationRequestPage({ onSubmitSuccess }) {
   );
 }
 
-function SuccessPage() {
+function SuccessPage({ userMenu }) {
   const navigate = useNavigate();
 
   return (
     <main className="min-h-screen bg-background px-4 py-3 text-text-primary sm:px-6 sm:py-6">
       <div className="mx-auto w-full max-w-[640px]">
-        <PageHeader onBack={() => navigate("/")} />
+        <PageHeader onBack={() => navigate("/")} userMenu={userMenu} />
         <Card className="mt-8 px-5 py-10 text-center sm:px-10">
           <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2">

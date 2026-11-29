@@ -34,10 +34,6 @@ function dashboardPath(view, customerId) {
   return customerId ? `${path}?customer_id=${encodeURIComponent(customerId)}` : path;
 }
 
-function customerHomePath(customerId) {
-  return customerId ? `/?customer_id=${encodeURIComponent(customerId)}` : "/";
-}
-
 function quotationRequestPath(customerId) {
   return customerId
     ? `/request-quotation?customer_id=${encodeURIComponent(customerId)}`
@@ -122,15 +118,6 @@ function DashboardNavigation({ pathname, customerId, quotationDraft }) {
         className="min-h-11 rounded-lg px-4 py-2 text-sm font-medium text-text-secondary transition hover:bg-neutral-800 hover:text-text-primary"
       >
         New Quotation Request
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          navigate(customerHomePath(customerId), { state: location.state })
-        }
-        className="min-h-11 rounded-lg px-4 py-2 text-sm font-medium text-text-muted transition hover:bg-neutral-800 hover:text-text-primary"
-      >
-        Logout
       </button>
     </nav>
   );
@@ -510,7 +497,7 @@ function QuotationHistory({ customerId }) {
   );
 }
 
-export default function CustomerDashboard() {
+export default function CustomerDashboard({ userMenu }) {
   const location = useLocation();
   const customerId = new URLSearchParams(location.search).get("customer_id");
   const quotationDraft = location.state?.quotationDraft;
@@ -520,7 +507,7 @@ export default function CustomerDashboard() {
   return (
     <main className="min-h-screen bg-background px-4 pb-10 pt-3 text-text-primary sm:px-6 sm:pt-6">
       <div className="mx-auto w-full max-w-6xl">
-        <PageHeader />
+        <PageHeader userMenu={userMenu} />
         <DashboardNavigation
           pathname={pathname}
           customerId={customerId}

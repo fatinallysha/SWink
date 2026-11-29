@@ -50,6 +50,19 @@ const serviceFields = {
 };
 
 const customerValidators = [
+  body("neededBy")
+    .exists({ values: "undefined" })
+    .withMessage("Needed-by date is required")
+    .bail()
+    .isString()
+    .withMessage("Needed-by date must be text")
+    .bail()
+    .isDate({ format: "YYYY-MM-DD", strictMode: true })
+    .withMessage("Needed-by date must be a valid date")
+    .bail()
+    // One day of leeway, because the server may run in another time zone.
+    .custom((value) => value >= new Date(Date.now() - 86_400_000).toISOString().slice(0, 10))
+    .withMessage("Needed-by date cannot be in the past"),
   body("name")
     .exists({ values: "undefined" })
     .withMessage("Name is required")

@@ -12,7 +12,7 @@ const extensionsByMimeType = {
   "application/pdf": ".pdf",
   "application/postscript": ".ai",
 };
-const uploadDirectory = resolve(
+export const uploadDirectory = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../uploads",
 );

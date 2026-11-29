@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS quotations (
   contact_number VARCHAR(50) NULL,
   items TEXT NULL,
   remark TEXT NULL,
+  needed_by DATE NULL,
   status VARCHAR(50) NOT NULL DEFAULT 'Quotation Requested',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (quotation_id)
@@ -38,6 +39,22 @@ PREPARE add_remark_stmt FROM @add_remark_sql;
 EXECUTE add_remark_stmt;
 DEALLOCATE PREPARE add_remark_stmt;
 
+SET @needed_by_column_exists := (
+  SELECT COUNT(*)
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'quotations'
+    AND column_name = 'needed_by'
+);
+SET @add_needed_by_sql := IF(
+  @needed_by_column_exists = 0,
+  'ALTER TABLE quotations ADD COLUMN needed_by DATE NULL',
+  'SELECT 1'
+);
+PREPARE add_needed_by_stmt FROM @add_needed_by_sql;
+EXECUTE add_needed_by_stmt;
+DEALLOCATE PREPARE add_needed_by_stmt;
+
 CREATE TABLE IF NOT EXISTS quotation_items (
   item_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   quotation_id INT UNSIGNED NOT NULL,
@@ -50,5 +67,28 @@ CREATE TABLE IF NOT EXISTS quotation_items (
   KEY idx_quotation_items_quotation_id (quotation_id),
   CONSTRAINT fk_quotation_items_quotation
     FOREIGN KEY (quotation_id) REFERENCES quotations (quotation_id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Login accounts. Sign-up on the website always creates the 'user' role.
+CREATE TABLE IF NOT EXISTS users (
+  user_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(80) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  token_hash CHAR(64) NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  expires_at DATETIME NOT NULL,
+  PRIMARY KEY (token_hash),
+  KEY idx_user_sessions_user_id (user_id),
+  CONSTRAINT fk_user_sessions_user
+    FOREIGN KEY (user_id) REFERENCES users (user_id)
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
