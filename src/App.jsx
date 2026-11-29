@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import {
   Card,
   DestructiveButton,
@@ -11,6 +18,7 @@ import {
   SelectDropdown,
   TextInput,
 } from "./components.jsx";
+import CustomerDashboard from "./CustomerDashboard.jsx";
 
 const serviceOptions = [
   "Clothing",
@@ -24,7 +32,7 @@ const serviceOptions = [
 
 const serviceFields = {
   Clothing: [
-    { name: "clothingType", label: "Clothing Type", type: "radio", options: ["T-Shirt", "Polo Shirt", "Hoodie", "Sweatshirt", "Jacket", "Jersey", "Apron", "Non-Woven Bag"] },
+    { name: "clothingType", label: "Clothing Type", type: "radio", options: ["T-Shirt", "Polo Shirt", "Hoodie", "Sweatshirt", "Jacket", "Jersey", "Apron"] },
     { name: "printingMethod", label: "Printing Method", type: "select", options: ["Silkscreen", "Heat Press", "DTF", "Embroidery", "Sublimation"] },
     { name: "material", label: "Material", type: "select", options: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra", "Cotton", "Polo Honeycomb", "Microfiber"] },
     { name: "gsm", label: "GSM", type: "text", placeholder: "Material thickness" },
@@ -55,7 +63,7 @@ const serviceFields = {
     { name: "quantity", label: "Quantity", type: "number" },
   ],
   "Gifts & Corporate Items": [
-    { name: "product", label: "Product", type: "select", options: ["Mug", "Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "USB Drive", "Calendar"] },
+    { name: "product", label: "Product", type: "select", options: ["Mug", "Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "USB Drive", "Calendar", "Non-Woven Bag"] },
     { name: "printingMethod", label: "Printing Method", type: "select", options: ["UV Print", "Laser Engraving", "Sublimation", "Silkscreen"] },
     { name: "quantity", label: "Quantity", type: "number" },
     { name: "packaging", label: "Packaging", type: "select", options: ["Yes", "No"] },
@@ -90,49 +98,71 @@ async function submitQuotationRequest(formData) {
 }
 
 function App() {
-  const [pathname, setPathname] = useState(window.location.pathname);
-
-  useEffect(() => {
-    function handlePopState() {
-      setPathname(window.location.pathname);
-    }
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  function navigate(path) {
-    window.history.pushState({}, "", path);
-    setPathname(path);
-    window.scrollTo(0, 0);
-  }
-
-  if (pathname === "/quotation-success") {
-    return <SuccessPage onNavigate={navigate} />;
-  }
-
-  return <QuotationRequestPage onSubmitSuccess={() => navigate("/quotation-success")} />;
+  const navigate = useNavigate();
+  return (
+    <Routes>
+      <Route path="/" element={<CustomerDashboard />} />
+      <Route path="/dashboard/*" element={<CustomerDashboard />} />
+      <Route
+        path="/request-quotation"
+        element={
+          <QuotationRequestPage
+            onSubmitSuccess={() =>
+              navigate("/quotation-success", { replace: true })
+            }
+          />
+        }
+      />
+      <Route path="/quotation-success" element={<SuccessPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
 
 function QuotationRequestPage({ onSubmitSuccess }) {
-  const [serviceType, setServiceType] = useState("");
-  const [details, setDetails] = useState({});
-  const [artworkFiles, setArtworkFiles] = useState([]);
-  const [cart, setCart] = useState([]);
-  const [customerDetails, setCustomerDetails] = useState({
+  const navigate = useNavigate();
+  const location = useLocation();
+  const draft = location.state?.quotationDraft;
+  const requestedService = draft?.serviceType || location.state?.serviceType;
+  const [serviceType, setServiceType] = useState(
+    serviceOptions.includes(requestedService) ? requestedService : "",
+  );
+  const [details, setDetails] = useState(draft?.details || {});
+  const [artworkFiles, setArtworkFiles] = useState(draft?.artworkFiles || []);
+  const [cart, setCart] = useState(draft?.cart || []);
+  const [customerDetails, setCustomerDetails] = useState(draft?.customerDetails || {
     name: "",
     company: "",
     phoneNumber: "",
     address: "",
     remark: "",
   });
-  const [customerTouched, setCustomerTouched] = useState({});
-  const [errors, setErrors] = useState({});
-  const [showFormError, setShowFormError] = useState(false);
+  const [customerTouched, setCustomerTouched] = useState(draft?.customerTouched || {});
+  const [errors, setErrors] = useState(draft?.errors || {});
+  const [showFormError, setShowFormError] = useState(draft?.showFormError || false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
+  const [submitError, setSubmitError] = useState(draft?.submitError || "");
   const fileInputRef = useRef(null);
   const fields = serviceFields[serviceType] || [];
+
+  function returnToDashboard() {
+    const quotationDraft = {
+      serviceType,
+      details,
+      artworkFiles,
+      cart,
+      customerDetails,
+      customerTouched,
+      errors,
+      showFormError,
+      submitError,
+    };
+    const customerId = new URLSearchParams(location.search).get("customer_id");
+    const path = customerId
+      ? `/?customer_id=${encodeURIComponent(customerId)}`
+      : "/";
+    navigate(path, { state: { quotationDraft } });
+  }
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -271,7 +301,7 @@ function QuotationRequestPage({ onSubmitSuccess }) {
   return (
     <main className="min-h-screen bg-background px-4 pb-10 pt-3 text-text-primary sm:px-6 sm:pt-6">
       <div className="mx-auto w-full max-w-[720px]">
-        <PageHeader />
+        <PageHeader onBack={returnToDashboard} />
 
         <div className="pb-6 pt-7 sm:pt-9">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -566,11 +596,13 @@ function QuotationRequestPage({ onSubmitSuccess }) {
   );
 }
 
-function SuccessPage({ onNavigate }) {
+function SuccessPage() {
+  const navigate = useNavigate();
+
   return (
     <main className="min-h-screen bg-background px-4 py-3 text-text-primary sm:px-6 sm:py-6">
       <div className="mx-auto w-full max-w-[640px]">
-        <PageHeader onBack={() => onNavigate("/")} />
+        <PageHeader onBack={() => navigate("/")} />
         <Card className="mt-8 px-5 py-10 text-center sm:px-10">
           <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2">
@@ -583,7 +615,7 @@ function SuccessPage({ onNavigate }) {
           </p>
           <button
             type="button"
-            onClick={() => onNavigate("/")}
+            onClick={() => navigate("/request-quotation")}
             className="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-neutral-900 transition hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             Back to quotation form

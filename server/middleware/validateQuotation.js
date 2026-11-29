@@ -3,7 +3,7 @@ import { unlink } from "node:fs/promises";
 
 const serviceFields = {
   Clothing: {
-    clothingType: ["T-Shirt", "Polo Shirt", "Hoodie", "Sweatshirt", "Jacket", "Jersey", "Apron", "Non-Woven Bag"],
+    clothingType: ["T-Shirt", "Polo Shirt", "Hoodie", "Sweatshirt", "Jacket", "Jersey", "Apron"],
     printingMethod: ["Silkscreen", "Heat Press", "DTF", "Embroidery", "Sublimation"],
     material: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra", "Cotton", "Polo Honeycomb", "Microfiber"],
     gsm: null,
@@ -34,7 +34,7 @@ const serviceFields = {
     quantity: "number",
   },
   "Gifts & Corporate Items": {
-    product: ["Mug", "Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "USB Drive", "Calendar"],
+    product: ["Mug", "Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "USB Drive", "Calendar", "Non-Woven Bag"],
     printingMethod: ["UV Print", "Laser Engraving", "Sublimation", "Silkscreen"],
     quantity: "number",
     packaging: ["Yes", "No"],

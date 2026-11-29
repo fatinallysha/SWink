@@ -18,6 +18,28 @@ quotation and all its items are saved in one database transaction. Successful
 requests return the new `quotation_id`. Legacy quotation columns are retained
 as nullable for existing database compatibility.
 
+## Customer dashboard API
+
+The customer dashboard is the home page (`/`) and is also available at
+`/dashboard/products`; quotation history is at
+`/dashboard/quotations?customer_id=<id>`. The Sprint 1 quotation form is at
+`/request-quotation`. The dashboard uses read-only endpoints:
+`GET /api/products`, `GET /api/customer/quotations?customer_id=<id>`, and
+`GET /api/customer/quotations/:id?customer_id=<id>`.
+
+These endpoints expect a `products` table with `category`, `product_name`, and
+`placeholder_price`, a `customer_id` column on `quotations`, and an `artwork`
+table with `artwork_id`, `item_id`, and `artwork_path`. The artwork detail
+query joins `artwork.item_id` to `quotation_items.item_id`. These dashboard
+structures are not part of the current `server/database/schema.sql`; they
+must exist in the database before the dashboard APIs can return data.
+
+The `customer_id` query parameter is only a development placeholder, not
+authentication. The existing quotation form does not associate submissions
+with a customer ID, so those requests will not appear in customer history
+without a separate customer identity integration. Do not use this prototype
+customer scoping for production customer data.
+
 ## Run locally
 
 1. Start MySQL (XAMPP Control Panel) and apply `server/database/schema.sql` once.
