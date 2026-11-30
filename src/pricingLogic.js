@@ -36,9 +36,24 @@ const quantityRules = {
   "Name Card": { minimum: 100, maximum: 5000, bundleSize: 100 },
 };
 
+const giftMinimumQuantities = {
+  "Custom Keychain": 5,
+  Lanyard: 2,
+  "Non-Woven Bag": 50,
+};
+
 function positiveNumber(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function positiveInteger(value) {
+  const parsed = positiveNumber(value);
+  return parsed !== null && Number.isInteger(parsed) ? parsed : null;
+}
+
+function tieredPrice(quantity, tiers) {
+  return tiers.find(({ maximum }) => quantity <= maximum)?.price ?? null;
 }
 
 function roundCurrency(amount) {
@@ -153,6 +168,121 @@ function priceFlyers(details) {
   return quantity * tier.rate + sidednessAddon + foldAddon + paperAddon;
 }
 
+function priceGift(details) {
+  const quantity = positiveInteger(details.quantity);
+  if (quantity === null) return null;
+
+  switch (details.product) {
+    case "Mug": {
+      if (!["Yes", "No"].includes(details.packaging)) return null;
+      const unitPrice = tieredPrice(quantity, [
+        { maximum: 9, price: 10 },
+        { maximum: 49, price: 8 },
+        { maximum: Infinity, price: 7 },
+      ]);
+      const packagingAddon = details.packaging === "Yes" ? 2 : 0;
+      return (unitPrice + packagingAddon) * quantity;
+    }
+    case "Badge Keychain": {
+      const unitPrice = tieredPrice(quantity, [
+        { maximum: 9, price: 3 },
+        { maximum: Infinity, price: 2 },
+      ]);
+      return unitPrice * quantity;
+    }
+    case "Custom Keychain":
+      return quantity < 5 ? null : quantity * 5;
+    case "Lanyard": {
+      if (quantity < 2) return null;
+      const unitPrice = tieredPrice(quantity, [
+        { maximum: 9, price: 6 },
+        { maximum: 49, price: 5 },
+        { maximum: Infinity, price: 4 },
+      ]);
+      return unitPrice * quantity;
+    }
+    case "Notebook": {
+      const pages = positiveInteger(details.pageCount);
+      if (
+        pages === null ||
+        !["Hard Cover", "Soft Cover"].includes(details.cover) ||
+        !["Box packaging", "Plastic packaging"].includes(details.packaging)
+      ) {
+        return null;
+      }
+
+      const pageAddon = Math.ceil(Math.max(0, pages - 100) / 4) * 2;
+      const coverAddon = details.cover === "Hard Cover" ? 3 : 0;
+      const packagingAddon = details.packaging === "Box packaging" ? 2 : 0;
+      return (15 + pageAddon + coverAddon + packagingAddon) * quantity;
+    }
+    case "Pen": {
+      if (!["Hard box", "Paper box"].includes(details.packaging)) return null;
+      const unitPrice = tieredPrice(quantity, [
+        { maximum: 49, price: 5 },
+        { maximum: 99, price: 3 },
+        { maximum: 499, price: 2.5 },
+        { maximum: Infinity, price: 2 },
+      ]);
+      const packagingAddon = details.packaging === "Hard box" ? 4 : 2;
+      return (unitPrice + packagingAddon) * quantity;
+    }
+    case "Tumbler": {
+      if (!["Yes", "No"].includes(details.packaging)) return null;
+      const packagingAddon = details.packaging === "Yes" ? 5 : 0;
+      return (15 + packagingAddon) * quantity;
+    }
+    case "Calendar": {
+      const calendarType = details.calendarType;
+      let unitPrice;
+      if (calendarType === "Horse/Islamic Calendar") {
+        const pricesBySize = {
+          Mini: [
+            { maximum: 9, price: 3 },
+            { maximum: 49, price: 2 },
+            { maximum: Infinity, price: 1.5 },
+          ],
+          Big: [
+            { maximum: 9, price: 5 },
+            { maximum: 49, price: 3 },
+            { maximum: Infinity, price: 2.5 },
+          ],
+        };
+        const sizePrices = pricesBySize[details.calendarSize];
+        if (!sizePrices) return null;
+        unitPrice = tieredPrice(quantity, sizePrices);
+      } else if (calendarType === "Desk Calendar") {
+        unitPrice = tieredPrice(quantity, [
+          { maximum: 9, price: 20 },
+          { maximum: 49, price: 15 },
+          { maximum: 99, price: 12 },
+          { maximum: Infinity, price: 9 },
+        ]);
+      } else if (calendarType === "Tent Calendar") {
+        unitPrice = tieredPrice(quantity, [
+          { maximum: 9, price: 4 },
+          { maximum: 49, price: 3 },
+          { maximum: Infinity, price: 2 },
+        ]);
+      } else {
+        return null;
+      }
+      return unitPrice * quantity;
+    }
+    case "Non-Woven Bag": {
+      const unitPrice = {
+        "25x35 cm": 3,
+        "35x40 cm": 4,
+      }[details.size];
+      return quantity < 50 || unitPrice === undefined
+        ? null
+        : unitPrice * quantity;
+    }
+    default:
+      return null;
+  }
+}
+
 export function calculateEstimatedPrice(serviceType, details = {}) {
   let amount;
 
@@ -172,6 +302,9 @@ export function calculateEstimatedPrice(serviceType, details = {}) {
     case "Flyers / Brochures":
       amount = priceFlyers(details);
       break;
+    case "Gifts & Corporate Items":
+      amount = priceGift(details);
+      break;
     default:
       return null;
   }
@@ -179,14 +312,18 @@ export function calculateEstimatedPrice(serviceType, details = {}) {
   return amount === null ? null : roundCurrency(amount);
 }
 
-export function getMinimumQuantity(serviceType) {
+export function getMinimumQuantity(serviceType, details = {}) {
   if (serviceType === "Booklet") return 10;
-  return quantityRules[serviceType]?.minimum || 1;
+  return (
+    quantityRules[serviceType]?.minimum ||
+    giftMinimumQuantities[details.product] ||
+    1
+  );
 }
 
-export function getQuantityRules(serviceType) {
+export function getQuantityRules(serviceType, details = {}) {
   return quantityRules[serviceType] || {
-    minimum: getMinimumQuantity(serviceType),
+    minimum: getMinimumQuantity(serviceType, details),
     maximum: null,
     bundleSize: 1,
   };

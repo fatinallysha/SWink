@@ -80,10 +80,29 @@ const serviceFields = {
     { name: "quantity", label: "Quantity", type: "number", min: 50, max: 10000, helperText: "Minimum 50, maximum 10,000 pcs; pricing uses exact quantity." },
   ],
   "Gifts & Corporate Items": [
-    { name: "product", label: "Product", type: "select", options: ["Mug", "Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "USB Drive", "Calendar", "Non-Woven Bag"] },
-    { name: "printingMethod", label: "Printing Method", type: "select", options: ["UV Print", "Laser Engraving", "Sublimation", "Silkscreen"] },
-    { name: "quantity", label: "Quantity", type: "number" },
-    { name: "packaging", label: "Packaging", type: "select", options: ["Yes", "No"] },
+    { name: "product", label: "Product", type: "select", options: ["Mug", "Badge Keychain", "Custom Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "Calendar", "Non-Woven Bag"], optionLabels: { "Custom Keychain": "Custom Acrylic Keychain" } },
+    { name: "calendarType", label: "Calendar Type", type: "select", options: ["Horse/Islamic Calendar", "Desk Calendar", "Tent Calendar"], showWhen: (current) => current.product === "Calendar" },
+    { name: "calendarSize", label: "Size", type: "select", options: ["Mini", "Big"], showWhen: (current) => current.product === "Calendar" && current.calendarType === "Horse/Islamic Calendar" },
+    { name: "tentCalendarSize", label: "Size", type: "static", value: "A5", showWhen: (current) => current.product === "Calendar" && current.calendarType === "Tent Calendar" },
+    { name: "fixedKeychainSize", label: "Size", type: "static", value: "6 cm (fixed)", showWhen: (current) => current.product === "Badge Keychain" },
+    { name: "printingMethod", label: "Printing Method", type: "select", optionsFor: (current) => ({
+      Mug: ["UV DTF", "Laser Engraving", "Sublimation"],
+      "Badge Keychain": ["UV Print", "Laser Engraving", "Sublimation"],
+      "Custom Keychain": ["UV Print", "Laser Engraving", "Sublimation"],
+      Lanyard: ["UV DTF", "Sublimation"],
+      Pen: ["UV Print", "Laser Engraving"],
+      Tumbler: ["UV DTF Print", "Laser Engraving"],
+      "Non-Woven Bag": ["DTF Print", "Silkscreen"],
+    }[current.product] || []), showWhen: (current) => Boolean(current.product) && !["Calendar", "Notebook"].includes(current.product) },
+    { name: "calendarPrinting", label: "Printing Method", type: "static", value: "Digital Print", showWhen: (current) => current.product === "Calendar" && Boolean(current.calendarType) },
+    { name: "notebookPrinting", label: "Printing Method", type: "static", value: "Digital Print", showWhen: (current) => current.product === "Notebook" },
+    { name: "quantity", label: "Quantity", type: "number", showWhen: (current) => Boolean(current.product) },
+    { name: "pageCount", label: "Page Count", type: "number", min: 1, helperText: "Default is 100 pages. Every 4 extra pages adds RM2.", showWhen: (current) => current.product === "Notebook" },
+    { name: "cover", label: "Cover", type: "select", options: ["Hard Cover", "Soft Cover"], showWhen: (current) => current.product === "Notebook" },
+    { name: "packaging", label: "Custom Packaging?", type: "select", options: ["Yes", "No"], showWhen: (current) => current.product === "Mug" || current.product === "Tumbler" },
+    { name: "packaging", label: "Packaging", type: "select", options: ["Box packaging", "Plastic packaging"], showWhen: (current) => current.product === "Notebook" },
+    { name: "packaging", label: "Packaging", type: "select", options: ["Hard box", "Paper box"], showWhen: (current) => current.product === "Pen" },
+    { name: "size", label: "Size", type: "select", options: ["25x35 cm", "35x40 cm"], showWhen: (current) => current.product === "Non-Woven Bag" },
   ],
   "Name Card": [
     { name: "cardOrientation", label: "Size", type: "select", options: ["Portrait (54 x 89 mm)", "Landscape (89 x 54 mm)"] },
@@ -102,6 +121,16 @@ const legacyNameCardPaper = {
   "Linen 250 gsm": "Linen",
   "Kraft 250 gsm": "Kraft",
 };
+const legacyGiftProducts = {
+  "Badge Keychain": "Keychain",
+  "Custom Keychain": "Keychain",
+};
+const legacyGiftPrintingMethods = {
+  "UV DTF": "UV Print",
+  "UV DTF Print": "UV Print",
+  "DTF Print": "UV Print",
+  "Digital Print": "UV Print",
+};
 
 function toApiItemDetails(serviceType, details) {
   const itemDetails = { ...details };
@@ -116,6 +145,29 @@ function toApiItemDetails(serviceType, details) {
   if (serviceType === "Name Card") {
     itemDetails.size = "Standard";
     itemDetails.paper = legacyNameCardPaper[details.paperOption];
+  }
+
+  if (serviceType === "Gifts & Corporate Items") {
+    itemDetails.productOption = details.product;
+    itemDetails.product = legacyGiftProducts[details.product] || details.product;
+    const printingOption =
+      details.product === "Notebook"
+        ? "Digital Print"
+        : details.printingMethod || "Digital Print";
+    itemDetails.printingOption = printingOption;
+    itemDetails.printingMethod =
+      legacyGiftPrintingMethods[printingOption] || printingOption;
+
+    if (details.product === "Notebook") {
+      itemDetails.packagingOption = details.packaging;
+      itemDetails.packaging =
+        details.packaging === "Box packaging" ? "Yes" : "No";
+    } else if (details.product === "Pen") {
+      itemDetails.packagingOption = details.packaging;
+      itemDetails.packaging = "Yes";
+    } else if (!["Mug", "Tumbler"].includes(details.product)) {
+      itemDetails.packaging = "No";
+    }
   }
 
   return itemDetails;
@@ -291,6 +343,30 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
 
   function updateField(event) {
     const { name, value } = event.target;
+    if (serviceType === "Gifts & Corporate Items" && name === "product") {
+      setDetails({
+        product: value,
+        ...(value === "Notebook" ? { pageCount: "100" } : {}),
+      });
+      setErrors({});
+      setQuantityNotice("");
+      return;
+    }
+
+    if (serviceType === "Gifts & Corporate Items" && name === "calendarType") {
+      setDetails((current) => ({
+        ...current,
+        calendarType: value,
+        calendarSize: undefined,
+      }));
+      setErrors((current) => ({
+        ...current,
+        calendarType: undefined,
+        calendarSize: undefined,
+      }));
+      return;
+    }
+
     setDetails((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
     if (name === "quantity") setQuantityNotice("");
@@ -312,7 +388,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
 
   function adjustQuantity(amount) {
     const quantity = Number(details.quantity);
-    const { minimum, maximum, bundleSize } = getQuantityRules(serviceType);
+    const { minimum, maximum, bundleSize } = getQuantityRules(serviceType, details);
     const currentQuantity =
       Number.isInteger(quantity) && quantity >= minimum
         ? quantity
@@ -377,6 +453,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   function validateItem() {
     const nextErrors = {};
     for (const field of visibleFields) {
+      if (field.type === "static") continue;
       const value = details[field.name];
       if (field.type === "radio") {
         if (!value) {
@@ -391,7 +468,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
         nextErrors[field.name] = "Enter a number greater than 0";
       } else if (
         field.type === "number" &&
-        ["quantity", "numberOfPages"].includes(field.name) &&
+        ["quantity", "numberOfPages", "pageCount"].includes(field.name) &&
         !Number.isInteger(Number(value))
       ) {
         nextErrors[field.name] = "Enter a whole number";
@@ -399,12 +476,12 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
         field.type === "number" &&
         Number(value) <
           (field.name === "quantity"
-            ? getMinimumQuantity(serviceType)
+            ? getMinimumQuantity(serviceType, details)
             : field.min || (field.step === "any" ? 0.01 : 1))
       ) {
         const minimum =
           field.name === "quantity"
-            ? getMinimumQuantity(serviceType)
+            ? getMinimumQuantity(serviceType, details)
             : field.min || (field.step === "any" ? 0.01 : 1);
         nextErrors[field.name] = `Enter a value of at least ${minimum}`;
       } else if (
@@ -562,9 +639,19 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                         error={errors[field.name]}
                         options={[
                           { value: "", label: `Select ${field.label.toLowerCase()}`, disabled: true },
-                          ...field.options.map((option) => ({ value: option, label: option })),
+                          ...(field.optionsFor ? field.optionsFor(details) : field.options).map((option) => ({
+                            value: option,
+                            label: field.optionLabels?.[option] || option,
+                          })),
                         ]}
                       />
+                    ) : field.type === "static" ? (
+                      <div key={field.name} className="flex flex-col gap-1.5">
+                        <p className="text-sm font-medium text-text-primary">{field.label}</p>
+                        <p className="min-h-11 rounded-lg border border-border bg-neutral-900 px-3 py-2.5 text-sm text-text-secondary">
+                          {field.value}
+                        </p>
+                      </div>
                     ) : field.name === "quantity" ? (
                       <FormFieldWrapper
                         key={field.name}
@@ -581,7 +668,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             onClick={() => adjustQuantity(-1)}
                             disabled={
                               !Number.isInteger(Number(details.quantity)) ||
-                              Number(details.quantity) <= getMinimumQuantity(serviceType)
+                              Number(details.quantity) <= getMinimumQuantity(serviceType, details)
                             }
                             className="px-0"
                           >
@@ -591,7 +678,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             id="service-quantity"
                             name={field.name}
                             type="number"
-                            min={getMinimumQuantity(serviceType)}
+                            min={getMinimumQuantity(serviceType, details)}
                             max={field.max}
                             inputMode="numeric"
                             required
@@ -868,7 +955,7 @@ function PriceSummary({
   hasUnpricedCartItems,
 }) {
   let message = "Add priced items to see an estimate.";
-  if (serviceType === "Clothing" || serviceType === "Gifts & Corporate Items") {
+  if (serviceType === "Clothing") {
     message = "Pricing for this service will be confirmed after review.";
   } else if (
     serviceType === "Flyers / Brochures" &&
