@@ -24,6 +24,12 @@ import {
 import CustomerDashboard from "./CustomerDashboard.jsx";
 import { todayText } from "./dates.js";
 import LoginPage from "./LoginPage.jsx";
+import {
+  calculateEstimatedPrice,
+  getMinimumQuantity,
+  getQuantityRules,
+  normalizeBundleQuantity as getBundleQuantityAdjustment,
+} from "./pricingLogic.js";
 import RegisterPage from "./RegisterPage.jsx";
 import UserMenu from "./UserMenu.jsx";
 
@@ -47,27 +53,31 @@ const serviceFields = {
   ],
   Banner: [
     { name: "product", label: "Product", type: "select", options: ["Banner", "Bunting", "Backdrop", "Roll-Up Banner"] },
-    { name: "bannerSize", label: "Banner Size", type: "text", placeholder: "e.g., Width X Height (Inch)" },
+    { name: "width", label: "Width (inches)", type: "number", step: "any", showWhen: (current) => Boolean(current.product) && current.product !== "Roll-Up Banner" },
+    { name: "height", label: "Height (inches)", type: "number", step: "any", showWhen: (current) => Boolean(current.product) && current.product !== "Roll-Up Banner" },
     { name: "finishing", label: "Finishing", type: "select", options: ["Eyelets / Hole", "Rope", "Pipe"] },
     { name: "quantity", label: "Quantity", type: "number" },
   ],
   Sticker: [
     { name: "stickerType", label: "Sticker Type", type: "select", options: ["Transparent", "Waterproof", "Label Sticker", "PVC Outdoor"] },
-    { name: "quantity", label: "Sticker Quantity", type: "number" },
+    { name: "width", label: "Width (inches)", type: "number", step: "any", showWhen: (current) => current.stickerType === "PVC Outdoor" },
+    { name: "height", label: "Height (inches)", type: "number", step: "any", showWhen: (current) => current.stickerType === "PVC Outdoor" },
+    { name: "quantity", label: "Sticker Quantity", type: "number", helperText: "For standard types, each quantity is one A3+ sheet. PVC Outdoor is priced by size." },
   ],
   Booklet: [
-    { name: "sizing", label: "Sizing", type: "text", placeholder: "e.g., Width X Length (cm)" },
-    { name: "numberOfPages", label: "Number of Pages", type: "number", helperText: "including front and back cover" },
+    { name: "sizing", label: "Size", type: "select", options: ["A6", "A5", "A4", "A3"] },
+    { name: "numberOfPages", label: "Number of Pages", type: "number", min: 6, helperText: "Minimum 6, including front and back cover" },
     { name: "coverMaterial", label: "Cover Material", type: "select", options: ["Hard Cover", "Soft Cover"] },
     { name: "contentMaterial", label: "Content Material", type: "select", options: ["Simili", "Art Paper"] },
     { name: "bindingOption", label: "Binding Option", type: "select", options: ["Wire-O-Ring", "Perfect Binding", "Saddle Stitch"] },
-    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "quantity", label: "Quantity", type: "number", min: 10, helperText: "Minimum 10 booklets." },
   ],
   "Flyers / Brochures": [
-    { name: "size", label: "Size", type: "select", options: ["A4", "A5", "DL"] },
+    { name: "size", label: "Size", type: "select", options: ["A5", "A4", "DL"] },
+    { name: "sidedness", label: "Printing", type: "select", options: ["Single Sided", "Double Sided"] },
     { name: "foldType", label: "Fold Type", type: "select", options: ["None", "Bi-Fold", "Tri-Fold", "Z-Fold"] },
     { name: "paper", label: "Paper", type: "select", options: ["128 gsm", "157 gsm", "210 gsm"] },
-    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "quantity", label: "Quantity", type: "number", min: 50, max: 10000, helperText: "Minimum 50, maximum 10,000 pcs; pricing uses exact quantity." },
   ],
   "Gifts & Corporate Items": [
     { name: "product", label: "Product", type: "select", options: ["Mug", "Keychain", "Lanyard", "Notebook", "Pen", "Tumbler", "USB Drive", "Calendar", "Non-Woven Bag"] },
@@ -76,16 +86,40 @@ const serviceFields = {
     { name: "packaging", label: "Packaging", type: "select", options: ["Yes", "No"] },
   ],
   "Name Card": [
-    { name: "size", label: "Size", type: "select", options: ["Standard", "Custom"] },
-    { name: "paper", label: "Paper", type: "select", options: ["260 gsm", "310 gsm", "Art Card", "Linen", "Kraft"] },
+    { name: "cardOrientation", label: "Size", type: "select", options: ["Portrait (54 x 89 mm)", "Landscape (89 x 54 mm)"] },
+    { name: "paperOption", label: "Paper", type: "select", options: ["Paper Artcard 250 gsm", "Paper Artcard 310 gsm", "Linen 250 gsm", "Kraft 250 gsm"] },
     { name: "printing", label: "Printing", type: "select", options: ["Single Sided", "Double Sided"] },
     { name: "corners", label: "Corners", type: "select", options: ["Square", "Rounded"] },
-    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "quantity", label: "Quantity", type: "number", min: 100, max: 5000, helperText: "Minimum 100, maximum 5,000 pcs; price rounds up to the next 100." },
     { name: "lamination", label: "Lamination", type: "select", options: ["Matte", "Gloss", "None"] },
   ],
 };
 
 const customerFieldNames = ["name", "company", "phoneNumber", "address", "neededBy", "remark"];
+const legacyNameCardPaper = {
+  "Paper Artcard 250 gsm": "Art Card",
+  "Paper Artcard 310 gsm": "310 gsm",
+  "Linen 250 gsm": "Linen",
+  "Kraft 250 gsm": "Kraft",
+};
+
+function toApiItemDetails(serviceType, details) {
+  const itemDetails = { ...details };
+
+  if (serviceType === "Banner") {
+    itemDetails.bannerSize =
+      details.width && details.height
+        ? `${details.width} x ${details.height} inches`
+        : "Not applicable";
+  }
+
+  if (serviceType === "Name Card") {
+    itemDetails.size = "Standard";
+    itemDetails.paper = legacyNameCardPaper[details.paperOption];
+  }
+
+  return itemDetails;
+}
 
 async function submitQuotationRequest(formData) {
   let response;
@@ -211,11 +245,30 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   });
   const [customerTouched, setCustomerTouched] = useState(draft?.customerTouched || {});
   const [errors, setErrors] = useState(draft?.errors || {});
+  const [quantityNotice, setQuantityNotice] = useState("");
   const [showFormError, setShowFormError] = useState(draft?.showFormError || false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(draft?.submitError || "");
   const fileInputRef = useRef(null);
   const fields = serviceFields[serviceType] || [];
+  const visibleFields = fields.filter(
+    (field) => !field.showWhen || field.showWhen(details),
+  );
+  const currentEstimate = calculateEstimatedPrice(serviceType, details);
+  const cart_total = cart.reduce((total, item) => {
+    const price = item.details.estimated_price;
+    return Number.isFinite(price)
+      ? Math.round((total + price + Number.EPSILON) * 100) / 100
+      : total;
+  }, 0);
+  const hasPricedCartItems = cart.some((item) =>
+    Number.isFinite(item.details.estimated_price),
+  );
+  const hasUnpricedCartItems = cart.some(
+    (item) => !Number.isFinite(item.details.estimated_price),
+  );
+  const hasAnyEstimate = hasPricedCartItems || currentEstimate !== null;
+  const estimatedTotal = cart_total + (currentEstimate ?? 0);
 
   function returnToDashboard() {
     const quotationDraft = {
@@ -240,16 +293,39 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
     const { name, value } = event.target;
     setDetails((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
+    if (name === "quantity") setQuantityNotice("");
+  }
+
+  function normalizeBundleQuantity() {
+    const adjustment = getBundleQuantityAdjustment(serviceType, details.quantity);
+    if (adjustment) {
+      setDetails((current) => ({
+        ...current,
+        quantity: String(adjustment.quantity),
+      }));
+      setErrors((current) => ({ ...current, quantity: undefined }));
+      setQuantityNotice(adjustment.notice);
+    } else {
+      setQuantityNotice("");
+    }
   }
 
   function adjustQuantity(amount) {
     const quantity = Number(details.quantity);
-    const currentQuantity = Number.isInteger(quantity) && quantity > 0 ? quantity : 0;
+    const { minimum, maximum, bundleSize } = getQuantityRules(serviceType);
+    const currentQuantity =
+      Number.isInteger(quantity) && quantity >= minimum
+        ? quantity
+        : amount > 0
+          ? minimum - bundleSize
+          : minimum;
+    const nextQuantity = Math.max(minimum, currentQuantity + amount * bundleSize);
     setDetails((current) => ({
       ...current,
-      quantity: String(Math.max(1, currentQuantity + amount)),
+      quantity: String(maximum === null ? nextQuantity : Math.min(maximum, nextQuantity)),
     }));
     setErrors((current) => ({ ...current, quantity: undefined }));
+    setQuantityNotice("");
   }
 
   function updateService(event) {
@@ -257,6 +333,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
     setDetails({});
     setArtworkFiles([]);
     setErrors({});
+    setQuantityNotice("");
     setShowFormError(false);
   }
 
@@ -299,7 +376,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
 
   function validateItem() {
     const nextErrors = {};
-    for (const field of fields) {
+    for (const field of visibleFields) {
       const value = details[field.name];
       if (field.type === "radio") {
         if (!value) {
@@ -307,8 +384,36 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
         }
       } else if (value === undefined || String(value).trim() === "") {
         nextErrors[field.name] = "This field is required";
-      } else if (field.type === "number" && (!Number.isInteger(Number(value)) || Number(value) < 1)) {
-        nextErrors[field.name] = "Enter a whole number greater than 0";
+      } else if (
+        field.type === "number" &&
+        (!Number.isFinite(Number(value)) || Number(value) <= 0)
+      ) {
+        nextErrors[field.name] = "Enter a number greater than 0";
+      } else if (
+        field.type === "number" &&
+        ["quantity", "numberOfPages"].includes(field.name) &&
+        !Number.isInteger(Number(value))
+      ) {
+        nextErrors[field.name] = "Enter a whole number";
+      } else if (
+        field.type === "number" &&
+        Number(value) <
+          (field.name === "quantity"
+            ? getMinimumQuantity(serviceType)
+            : field.min || (field.step === "any" ? 0.01 : 1))
+      ) {
+        const minimum =
+          field.name === "quantity"
+            ? getMinimumQuantity(serviceType)
+            : field.min || (field.step === "any" ? 0.01 : 1);
+        nextErrors[field.name] = `Enter a value of at least ${minimum}`;
+      } else if (
+        field.type === "number" &&
+        field.name === "quantity" &&
+        field.max &&
+        Number(value) > field.max
+      ) {
+        nextErrors[field.name] = `Enter a value no greater than ${field.max}`;
       }
     }
     if (!artworkFiles.some((entry) => !entry.error)) {
@@ -330,7 +435,10 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
       {
         id: window.crypto.randomUUID(),
         serviceType,
-        details: { ...details },
+        details: {
+          ...details,
+          estimated_price: calculateEstimatedPrice(serviceType, details),
+        },
         artwork: artworkFiles.find((entry) => !entry.error).file,
       },
     ]);
@@ -353,7 +461,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
       JSON.stringify(
         cart.map(({ serviceType: type, details: itemDetails }) => ({
           service_type: type,
-          item_details: itemDetails,
+          item_details: toApiItemDetails(type, itemDetails),
           quantity: itemDetails.quantity ? Number(itemDetails.quantity) : null,
         })),
       ),
@@ -378,7 +486,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 pb-10 pt-3 text-text-primary sm:px-6 sm:pt-6">
+    <main className="min-h-screen bg-background px-4 pb-40 pt-3 text-text-primary sm:px-6 sm:pt-6 xl:pb-10">
       <div className="mx-auto w-full max-w-[720px]">
         <PageHeader onBack={returnToDashboard} userMenu={userMenu} />
 
@@ -415,7 +523,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
             {fields.length > 0 && (
               <>
                 <div className="grid gap-5 sm:grid-cols-2">
-                  {fields.map((field) =>
+                  {visibleFields.map((field) =>
                     field.type === "radio" ? (
                       <fieldset key={field.name} className="sm:col-span-2">
                         <legend className="mb-2 text-sm font-medium">
@@ -471,7 +579,10 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             type="button"
                             aria-label="Decrease quantity"
                             onClick={() => adjustQuantity(-1)}
-                            disabled={!Number.isInteger(Number(details.quantity)) || Number(details.quantity) <= 1}
+                            disabled={
+                              !Number.isInteger(Number(details.quantity)) ||
+                              Number(details.quantity) <= getMinimumQuantity(serviceType)
+                            }
                             className="px-0"
                           >
                             -
@@ -480,11 +591,13 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             id="service-quantity"
                             name={field.name}
                             type="number"
-                            min="1"
+                            min={getMinimumQuantity(serviceType)}
+                            max={field.max}
                             inputMode="numeric"
                             required
                             value={details[field.name] || ""}
                             onChange={updateField}
+                            onBlur={normalizeBundleQuantity}
                             aria-invalid={Boolean(errors[field.name])}
                             aria-describedby={errors[field.name] || field.helperText ? "service-quantity-description" : undefined}
                             className={`min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-center text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
@@ -495,11 +608,20 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             type="button"
                             aria-label="Increase quantity"
                             onClick={() => adjustQuantity(1)}
+                            disabled={
+                              field.max !== undefined &&
+                              Number(details.quantity) >= field.max
+                            }
                             className="px-0"
                           >
                             +
                           </SecondaryButton>
                         </div>
+                        {quantityNotice && (
+                          <p role="status" className="text-xs leading-5 text-warning">
+                            {quantityNotice}
+                          </p>
+                        )}
                       </FormFieldWrapper>
                     ) : (
                       <TextInput
@@ -507,8 +629,20 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                         label={field.label}
                         name={field.name}
                         type={field.type}
-                        min={field.type === "number" ? "1" : undefined}
-                        inputMode={field.type === "number" ? "numeric" : undefined}
+                        min={
+                          field.type === "number"
+                            ? field.min || (field.step === "any" ? "0.01" : "1")
+                            : undefined
+                        }
+                        max={field.max}
+                        step={field.step}
+                        inputMode={
+                          field.type === "number"
+                            ? field.step === "any"
+                              ? "decimal"
+                              : "numeric"
+                            : undefined
+                        }
                         required
                         placeholder={field.placeholder}
                         helperText={field.helperText}
@@ -572,13 +706,21 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                     <div className="min-w-0">
                       <h3 className="font-semibold">{index + 1}. {item.serviceType}</h3>
                       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm text-text-secondary sm:grid-cols-2">
-                        {Object.entries(item.details).map(([name, value]) => (
+                        {Object.entries(item.details)
+                          .filter(([name]) => name !== "estimated_price")
+                          .map(([name, value]) => (
                           <div key={name} className="flex gap-1">
                             <dt className="capitalize">{name.replace(/([A-Z])/g, " $1")}:</dt>
                             <dd>{Array.isArray(value) ? value.join(", ") : value}</dd>
                           </div>
-                        ))}
+                          ))}
                         <div className="flex gap-1"><dt>Artwork:</dt><dd className="truncate">{item.artwork.name}</dd></div>
+                        <div className="flex gap-1">
+                          <dt>Estimate:</dt>
+                          <dd>{Number.isFinite(item.details.estimated_price)
+                            ? formatCurrency(item.details.estimated_price)
+                            : "Price on request"}</dd>
+                        </div>
                       </dl>
                     </div>
                     <DestructiveButton
@@ -684,7 +826,83 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
           </PrimaryButton>
         </form>
       </div>
+      <PriceSummary
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl backdrop-blur xl:hidden"
+        total={estimatedTotal}
+        hasEstimate={hasAnyEstimate}
+        currentEstimate={currentEstimate}
+        serviceType={serviceType}
+        pricingDetails={details}
+        cartCount={cart.length}
+        hasUnpricedCartItems={hasUnpricedCartItems}
+      />
+      <PriceSummary
+        className="fixed left-[calc(50%+380px)] top-1/2 z-40 hidden w-64 -translate-y-1/2 xl:block"
+        total={estimatedTotal}
+        hasEstimate={hasAnyEstimate}
+        currentEstimate={currentEstimate}
+        serviceType={serviceType}
+        pricingDetails={details}
+        cartCount={cart.length}
+        hasUnpricedCartItems={hasUnpricedCartItems}
+      />
     </main>
+  );
+}
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat("en-MY", {
+    style: "currency",
+    currency: "MYR",
+  }).format(value);
+}
+
+function PriceSummary({
+  className,
+  total,
+  hasEstimate,
+  currentEstimate,
+  serviceType,
+  pricingDetails,
+  cartCount,
+  hasUnpricedCartItems,
+}) {
+  let message = "Add priced items to see an estimate.";
+  if (serviceType === "Clothing" || serviceType === "Gifts & Corporate Items") {
+    message = "Pricing for this service will be confirmed after review.";
+  } else if (
+    serviceType === "Flyers / Brochures" &&
+    pricingDetails.size === "DL"
+  ) {
+    message = "DL is quoted separately.";
+  } else if (serviceType && currentEstimate === null) {
+    message =
+      cartCount > 0
+        ? "Complete this item to add its estimate; the total includes items already in the cart."
+        : "Complete the required options to see this item's estimate.";
+  } else if (currentEstimate !== null) {
+    message = `Includes this item and ${cartCount} item${cartCount === 1 ? "" : "s"} already added.`;
+  } else if (cartCount > 0) {
+    message = `Cart estimate for ${cartCount} added item${cartCount === 1 ? "" : "s"}.`;
+  }
+
+  return (
+    <aside
+      aria-live="polite"
+      aria-label="Quotation price estimate"
+      className={`rounded-2xl border border-primary/40 bg-surface p-4 shadow-xl ${className}`}
+    >
+      <p className="text-sm font-medium text-text-secondary">Estimated Total</p>
+      <p className="mt-1 text-2xl font-bold text-primary">
+        {hasEstimate ? formatCurrency(total) : "—"}
+      </p>
+      <p className="mt-1 text-xs leading-5 text-text-muted">{message}</p>
+      {hasUnpricedCartItems && (
+        <p className="mt-2 text-xs leading-5 text-warning">
+          Some cart items are priced on request and are not included in this total.
+        </p>
+      )}
+    </aside>
   );
 }
 
