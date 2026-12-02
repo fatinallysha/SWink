@@ -43,11 +43,50 @@ const serviceOptions = [
   "Gifts & Corporate Items",
 ];
 
+const standardClothingAddOnTypes = [
+  "Kids Size",
+  "Collar",
+  "Extra Size",
+  "Muslimah",
+  "Long Sleeve",
+];
+const clothingAddOnTypesByType = {
+  "T-Shirt": standardClothingAddOnTypes,
+  "Polo Shirt": standardClothingAddOnTypes,
+  Jersey: standardClothingAddOnTypes,
+  Sweatshirt: standardClothingAddOnTypes,
+  Hoodie: standardClothingAddOnTypes,
+  Jacket: standardClothingAddOnTypes,
+  Apron: ["Extra Size"],
+};
+const clothingExtraSizeOptions = [
+  "3XL",
+  "4XL",
+  "5XL",
+  "6XL",
+  "7XL",
+  "8XL",
+  "9XL",
+  "10XL",
+];
+
+function getClothingAddOnTypes(clothingType) {
+  return clothingAddOnTypesByType[clothingType] || [];
+}
+
 const serviceFields = {
   Clothing: [
     { name: "clothingType", label: "Clothing Type", type: "radio", options: ["T-Shirt", "Polo Shirt", "Hoodie", "Sweatshirt", "Jacket", "Jersey", "Apron"] },
-    { name: "printingMethod", label: "Printing Method", type: "select", options: ["Silkscreen", "Heat Press", "DTF", "Embroidery", "Sublimation"] },
-    { name: "material", label: "Material", type: "select", options: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra", "Cotton", "Polo Honeycomb", "Microfiber"] },
+    { name: "printingMethod", label: "Printing Method", type: "select", options: ["Sublimation", "DTF Heat Press"] },
+    { name: "material", label: "Material", type: "select", optionsFor: (current) => ({
+      "T-Shirt": ["Microfiber", "Cotton"],
+      "Polo Shirt": ["Microfiber", "Polo Honeycomb"],
+      Hoodie: ["Baby Terry", "Fleece"],
+      Sweatshirt: ["Baby Terry", "Fleece"],
+      Jacket: ["Tricot", "Lycra"],
+      Jersey: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra"],
+      Apron: ["Polyester Cotton"],
+    }[current.clothingType] || []) },
     { name: "gsm", label: "GSM", type: "text", placeholder: "Material thickness" },
     { name: "quantity", label: "Quantity", type: "number" },
   ],
@@ -114,6 +153,22 @@ const serviceFields = {
   ],
 };
 
+function getClothingAddOnQuantity(addOns) {
+  if (!Array.isArray(addOns)) return 0;
+  return addOns.reduce((total, addOn) => {
+    const quantity = Number(addOn?.quantity);
+    return total + (Number.isInteger(quantity) && quantity > 0 ? quantity : 0);
+  }, 0);
+}
+
+function getClothingAddOnQuantityError(addOns, totalQuantity) {
+  const quantity = Number(totalQuantity);
+  if (!Number.isInteger(quantity) || quantity < 1) return undefined;
+  return getClothingAddOnQuantity(addOns) > quantity
+    ? "The total add-on quantity cannot exceed the item quantity."
+    : undefined;
+}
+
 const customerFieldNames = ["name", "company", "phoneNumber", "address", "neededBy", "remark"];
 const legacyNameCardPaper = {
   "Paper Artcard 250 gsm": "Art Card",
@@ -134,6 +189,17 @@ const legacyGiftPrintingMethods = {
 
 function toApiItemDetails(serviceType, details) {
   const itemDetails = { ...details };
+
+  if (serviceType === "Clothing") {
+    itemDetails.addOns = (Array.isArray(details.addOns) ? details.addOns : []).map(({ type, quantity, size }) => ({
+      type,
+      quantity: Number(quantity),
+      ...(type === "Extra Size" ? { size } : {}),
+    }));
+    for (const field of ["kidsSize", "collar", "extraSize", "muslimah", "longSleeve"]) {
+      delete itemDetails[field];
+    }
+  }
 
   if (serviceType === "Banner") {
     itemDetails.bannerSize =
@@ -307,6 +373,10 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
     (field) => !field.showWhen || field.showWhen(details),
   );
   const currentEstimate = calculateEstimatedPrice(serviceType, details);
+  const addOnQuantityError =
+    serviceType === "Clothing"
+      ? getClothingAddOnQuantityError(details.addOns, details.quantity)
+      : undefined;
   const cart_total = cart.reduce((total, item) => {
     const price = item.details.estimated_price;
     return Number.isFinite(price)
@@ -342,7 +412,11 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   }
 
   function updateField(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    const value =
+      event.target.type === "checkbox"
+        ? event.target.checked
+        : event.target.value;
     if (serviceType === "Gifts & Corporate Items" && name === "product") {
       setDetails({
         product: value,
@@ -368,8 +442,23 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
     }
 
     setDetails((current) => ({ ...current, [name]: value }));
-    setErrors((current) => ({ ...current, [name]: undefined }));
+    setErrors((current) => ({
+      ...current,
+      [name]: undefined,
+      ...(name === "quantity" ? { addOns: undefined } : {}),
+    }));
     if (name === "quantity") setQuantityNotice("");
+  }
+
+  function updateClothingAddOns(addOns) {
+    setDetails((current) => ({ ...current, addOns }));
+    setErrors((current) => {
+      const next = { ...current, addOns: undefined };
+      Object.keys(next).forEach((key) => {
+        if (key.startsWith("addOns.")) delete next[key];
+      });
+      return next;
+    });
   }
 
   function normalizeBundleQuantity() {
@@ -414,8 +503,26 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   }
 
   function updateClothingType(option) {
-    setDetails((current) => ({ ...current, clothingType: option }));
-    setErrors((current) => ({ ...current, clothingType: undefined }));
+    setDetails((current) => ({
+      ...current,
+      clothingType: option,
+      material: undefined,
+      addOns: (Array.isArray(current.addOns) ? current.addOns : []).filter(
+        (addOn) => getClothingAddOnTypes(option).includes(addOn?.type),
+      ),
+    }));
+    setErrors((current) => {
+      const next = {
+        ...current,
+        clothingType: undefined,
+        material: undefined,
+        addOns: undefined,
+      };
+      Object.keys(next).forEach((key) => {
+        if (key.startsWith("addOns.")) delete next[key];
+      });
+      return next;
+    });
   }
 
   function validateCustomerDetails(values) {
@@ -455,12 +562,22 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
     for (const field of visibleFields) {
       if (field.type === "static") continue;
       const value = details[field.name];
+      if (field.type === "checkbox") continue;
+      if (field.optional && (value === undefined || String(value).trim() === "")) {
+        continue;
+      }
       if (field.type === "radio") {
         if (!value) {
           nextErrors[field.name] = "Select an option";
         }
       } else if (value === undefined || String(value).trim() === "") {
         nextErrors[field.name] = "This field is required";
+      } else if (
+        serviceType === "Clothing" &&
+        field.type === "select" &&
+        !(field.optionsFor ? field.optionsFor(details) : field.options).includes(value)
+      ) {
+        nextErrors[field.name] = "Select a valid option";
       } else if (
         field.type === "number" &&
         (!Number.isFinite(Number(value)) || Number(value) <= 0)
@@ -492,6 +609,33 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
       ) {
         nextErrors[field.name] = `Enter a value no greater than ${field.max}`;
       }
+    }
+    if (serviceType === "Clothing") {
+      if (details.addOns !== undefined && !Array.isArray(details.addOns)) {
+        nextErrors.addOns = "Add-ons must be selected as individual rows.";
+      }
+      const addOns = Array.isArray(details.addOns) ? details.addOns : [];
+      addOns.forEach((addOn, index) => {
+        if (!getClothingAddOnTypes(details.clothingType).includes(addOn?.type)) {
+          nextErrors[`addOns.${index}.type`] =
+            `This add-on is not available for ${details.clothingType || "this clothing type"}.`;
+        }
+
+        const quantity = Number(addOn?.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          nextErrors[`addOns.${index}.quantity`] =
+            "Enter a whole number greater than 0";
+        }
+
+        if (
+          addOn?.type === "Extra Size" &&
+          !clothingExtraSizeOptions.includes(addOn.size)
+        ) {
+          nextErrors[`addOns.${index}.size`] = "Select an extra size";
+        }
+      });
+
+      if (addOnQuantityError) nextErrors.addOns = addOnQuantityError;
     }
     if (!artworkFiles.some((entry) => !entry.error)) {
       nextErrors.artwork = "Upload an artwork file for this item";
@@ -628,12 +772,29 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                           <p role="alert" className="mt-1.5 text-sm text-danger">{errors[field.name]}</p>
                         )}
                       </fieldset>
+                    ) : field.type === "checkbox" ? (
+                      <div key={field.name} className="flex flex-col gap-1.5">
+                        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                          <input
+                            type="checkbox"
+                            name={field.name}
+                            checked={Boolean(details[field.name])}
+                            onChange={updateField}
+                            className="size-4 accent-primary"
+                          />
+                          {field.label}
+                        </label>
+                        {field.helperText && (
+                          <p className="text-xs leading-5 text-text-muted">{field.helperText}</p>
+                        )}
+                      </div>
                     ) : field.type === "select" ? (
                       <SelectDropdown
                         key={field.name}
                         label={field.label}
                         name={field.name}
-                        required
+                        required={!field.optional}
+                        helperText={field.helperText}
                         value={details[field.name] || ""}
                         onChange={updateField}
                         error={errors[field.name]}
@@ -709,6 +870,11 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             {quantityNotice}
                           </p>
                         )}
+                        {serviceType === "Clothing" && currentEstimate !== null && (
+                          <p role="status" className="text-sm font-medium text-primary">
+                            Estimated total: {formatCurrency(currentEstimate)}
+                          </p>
+                        )}
                       </FormFieldWrapper>
                     ) : (
                       <TextInput
@@ -740,6 +906,16 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                     ),
                   )}
                 </div>
+
+                {serviceType === "Clothing" && (
+                  <ClothingAddOnBox
+                    addOns={Array.isArray(details.addOns) ? details.addOns : []}
+                    totalQuantity={details.quantity}
+                    clothingType={details.clothingType}
+                    errors={errors}
+                    onChange={updateClothingAddOns}
+                  />
+                )}
 
                 <section aria-labelledby="artwork-heading">
                   <h2 id="artwork-heading" className="mb-2 text-sm font-medium">
@@ -794,12 +970,27 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                       <h3 className="font-semibold">{index + 1}. {item.serviceType}</h3>
                       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm text-text-secondary sm:grid-cols-2">
                         {Object.entries(item.details)
-                          .filter(([name]) => name !== "estimated_price")
+                          .filter(([name, value]) =>
+                            name !== "estimated_price" &&
+                            name !== "addOns" &&
+                            (item.serviceType !== "Clothing" ||
+                              (value !== undefined && value !== "" && value !== false))
+                          )
                           .map(([name, value]) => (
                           <div key={name} className="flex gap-1">
                             <dt className="capitalize">{name.replace(/([A-Z])/g, " $1")}:</dt>
-                            <dd>{Array.isArray(value) ? value.join(", ") : value}</dd>
+                            <dd>{Array.isArray(value) ? value.join(", ") : item.serviceType === "Clothing" && typeof value === "boolean" ? "Yes" : value}</dd>
                           </div>
+                          ))}
+                        {item.serviceType === "Clothing" &&
+                          (item.details.addOns || []).map((addOn, addOnIndex) => (
+                            <div key={`${addOn.type}-${addOnIndex}`} className="flex gap-1">
+                              <dt>Add-On:</dt>
+                              <dd>
+                                {addOn.type}
+                                {addOn.size ? ` (${addOn.size})` : ""} - {addOn.quantity} pcs
+                              </dd>
+                            </div>
                           ))}
                         <div className="flex gap-1"><dt>Artwork:</dt><dd className="truncate">{item.artwork.name}</dd></div>
                         <div className="flex gap-1">
@@ -944,6 +1135,183 @@ function formatCurrency(value) {
   }).format(value);
 }
 
+function ClothingAddOnBox({
+  addOns,
+  totalQuantity,
+  clothingType,
+  errors,
+  onChange,
+}) {
+  const [selectedType, setSelectedType] = useState("");
+  const addOnQuantityError = getClothingAddOnQuantityError(
+    addOns,
+    totalQuantity,
+  );
+  const quantityLimit = Number(totalQuantity);
+
+  function selectAddOn(event) {
+    const type = event.target.value;
+    if (!type) return;
+
+    onChange([
+      ...addOns,
+      {
+        type,
+        quantity: "1",
+        ...(type === "Extra Size" ? { size: "" } : {}),
+      },
+    ]);
+    setSelectedType("");
+  }
+
+  function updateAddOn(index, changes) {
+    onChange(
+      addOns.map((addOn, addOnIndex) =>
+        addOnIndex === index ? { ...addOn, ...changes } : addOn,
+      ),
+    );
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border border-primary/30 bg-neutral-900/50 p-4 sm:col-span-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-sm font-semibold">Optional Add-Ons</h2>
+          <p className="mt-1 text-xs text-text-muted">
+            Assign each add-on to only the pieces that need it.
+          </p>
+        </div>
+        <select
+          aria-label="Select add-on"
+          value={selectedType}
+          onChange={selectAddOn}
+          className="min-h-11 w-full rounded-lg border border-border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-auto"
+        >
+          <option value="">+ Select Add-On</option>
+          {getClothingAddOnTypes(clothingType).map((type) => (
+            <option key={type} value={type}>{type}</option>
+          ))}
+        </select>
+      </div>
+
+      {addOns.length === 0 ? (
+        <p className="text-sm text-text-muted">No add-ons selected.</p>
+      ) : (
+        <div className="space-y-3">
+          {addOns.map((addOn, index) => {
+            const quantityError = errors[`addOns.${index}.quantity`];
+            const sizeError = errors[`addOns.${index}.size`];
+            const rate = {
+              "Kids Size": "-RM2 per piece",
+              Collar: "+RM2 per piece",
+              "Extra Size": "+RM2 to RM9 per piece",
+              Muslimah: "+RM5 per piece",
+              "Long Sleeve": "+RM2 per piece",
+            }[addOn.type];
+
+            return (
+              <div
+                key={`${addOn.type}-${index}`}
+                className={`grid gap-3 rounded-lg border border-border bg-surface p-3 sm:items-end ${
+                  addOn.type === "Extra Size"
+                    ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                    : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{addOn.type}</p>
+                  <p className="mt-1 text-xs text-text-muted">{rate}</p>
+                  {errors[`addOns.${index}.type`] && (
+                    <p role="alert" className="mt-1 text-sm text-danger">
+                      {errors[`addOns.${index}.type`]}
+                    </p>
+                  )}
+                </div>
+
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  How many pieces?
+                  <input
+                    type="number"
+                    min="1"
+                    max={Number.isInteger(quantityLimit) && quantityLimit > 0 ? quantityLimit : undefined}
+                    inputMode="numeric"
+                    value={addOn.quantity}
+                    onChange={(event) =>
+                      updateAddOn(index, { quantity: event.target.value })
+                    }
+                    aria-invalid={Boolean(quantityError)}
+                    className={`min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
+                      quantityError ? "border-danger" : "border-border"
+                    }`}
+                  />
+                  {quantityError && (
+                    <span role="alert" className="text-sm text-danger">
+                      {quantityError}
+                    </span>
+                  )}
+                </label>
+
+                {addOn.type === "Extra Size" && (
+                  <label className="flex flex-col gap-1.5 text-sm font-medium">
+                    Size
+                    <select
+                      value={addOn.size || ""}
+                      onChange={(event) =>
+                        updateAddOn(index, { size: event.target.value })
+                      }
+                      aria-invalid={Boolean(sizeError)}
+                      className={`min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
+                        sizeError ? "border-danger" : "border-border"
+                      }`}
+                    >
+                      <option value="" disabled>Select size</option>
+                      {clothingExtraSizeOptions.map((size) => (
+                        <option key={size} value={size}>{size}</option>
+                      ))}
+                    </select>
+                    {sizeError && (
+                      <span role="alert" className="text-sm text-danger">
+                        {sizeError}
+                      </span>
+                    )}
+                  </label>
+                )}
+
+                <DestructiveButton
+                  type="button"
+                  aria-label={`Remove ${addOn.type} add-on`}
+                  onClick={() =>
+                    onChange(addOns.filter((_, addOnIndex) => addOnIndex !== index))
+                  }
+                  className="w-full sm:w-auto"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6" />
+                  </svg>
+                  Remove
+                </DestructiveButton>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {(addOnQuantityError || errors.addOns) && (
+        <p role="alert" className="text-sm text-danger">
+          {addOnQuantityError || errors.addOns}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function PriceSummary({
   className,
   total,
@@ -955,9 +1323,7 @@ function PriceSummary({
   hasUnpricedCartItems,
 }) {
   let message = "Add priced items to see an estimate.";
-  if (serviceType === "Clothing") {
-    message = "Pricing for this service will be confirmed after review.";
-  } else if (
+  if (
     serviceType === "Flyers / Brochures" &&
     pricingDetails.size === "DL"
   ) {

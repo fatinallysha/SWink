@@ -42,6 +42,76 @@ const giftMinimumQuantities = {
   "Non-Woven Bag": 50,
 };
 
+const clothingRates = {
+  "T-Shirt": [
+    { maximum: 9, price: 17 },
+    { maximum: 99, price: 15 },
+    { maximum: 499, price: 13 },
+    { maximum: 999, price: 12 },
+    { maximum: Infinity, price: 11 },
+  ],
+  "Polo Shirt": [
+    { maximum: 9, price: 20 },
+    { maximum: 99, price: 17 },
+    { maximum: 499, price: 16 },
+    { maximum: 999, price: 14 },
+    { maximum: Infinity, price: 13 },
+  ],
+  Hoodie: [
+    { maximum: 9, price: 45 },
+    { maximum: 99, price: 43 },
+    { maximum: 499, price: 42 },
+    { maximum: 999, price: 41 },
+    { maximum: Infinity, price: 40 },
+  ],
+  Sweatshirt: [
+    { maximum: 9, price: 42 },
+    { maximum: 99, price: 40 },
+    { maximum: 499, price: 39 },
+    { maximum: 999, price: 38 },
+    { maximum: Infinity, price: 37 },
+  ],
+  Jacket: [
+    { maximum: 9, price: 45 },
+    { maximum: 99, price: 43 },
+    { maximum: 499, price: 42 },
+    { maximum: 999, price: 40 },
+    { maximum: Infinity, price: 35 },
+  ],
+  Jersey: [
+    { maximum: 9, price: 21 },
+    { maximum: 99, price: 19 },
+    { maximum: 499, price: 17 },
+    { maximum: 999, price: 15 },
+    { maximum: Infinity, price: 13 },
+  ],
+  Apron: [
+    { maximum: 9, price: 20 },
+    { maximum: 99, price: 18 },
+    { maximum: 499, price: 15 },
+    { maximum: 999, price: 14 },
+    { maximum: Infinity, price: 12 },
+  ],
+};
+
+const clothingExtraSizeRates = {
+  "3XL": 2,
+  "4XL": 3,
+  "5XL": 4,
+  "6XL": 5,
+  "7XL": 6,
+  "8XL": 7,
+  "9XL": 8,
+  "10XL": 9,
+};
+
+const clothingAddOnRates = {
+  "Kids Size": -2,
+  Collar: 2,
+  Muslimah: 5,
+  "Long Sleeve": 2,
+};
+
 function positiveNumber(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
@@ -283,10 +353,45 @@ function priceGift(details) {
   }
 }
 
+function priceClothing(details) {
+  const quantity = positiveInteger(details.quantity);
+  const tiers = clothingRates[details.clothingType];
+  if (quantity === null || !tiers) return null;
+
+  const basePrice = tieredPrice(quantity, tiers);
+  const addOns = details.addOns ?? [];
+  if (!Array.isArray(addOns)) return null;
+
+  let assignedQuantity = 0;
+  let addOnTotal = 0;
+  for (const addOn of addOns) {
+    if (!addOn || typeof addOn !== "object" || Array.isArray(addOn)) return null;
+    const addOnQuantity = positiveInteger(addOn.quantity);
+    if (addOnQuantity === null) return null;
+
+    let rate;
+    if (addOn.type === "Extra Size") {
+      rate = clothingExtraSizeRates[addOn.size];
+    } else if (Object.hasOwn(clothingAddOnRates, addOn.type)) {
+      rate = clothingAddOnRates[addOn.type];
+    }
+    if (rate === undefined) return null;
+
+    assignedQuantity += addOnQuantity;
+    if (assignedQuantity > quantity) return null;
+    addOnTotal += rate * addOnQuantity;
+  }
+
+  return basePrice * quantity + addOnTotal;
+}
+
 export function calculateEstimatedPrice(serviceType, details = {}) {
   let amount;
 
   switch (serviceType) {
+    case "Clothing":
+      amount = priceClothing(details);
+      break;
     case "Banner":
       amount = priceBanner(details);
       break;

@@ -1,0 +1,76 @@
+@baseUrl = http://localhost:3000
+@boundary = ----SwinkBoundary7MA4YWxkTrZu0gW
+
+### Successful multipart cart request
+POST {{baseUrl}}/api/quotations
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="cart"
+
+[
+  {"service_type":"Sticker","item_details":{"stickerType":"Transparent","quantity":"500"},"quantity":500},
+  {"service_type":"Booklet","item_details":{"sizing":"A5","numberOfPages":"16","coverMaterial":"Soft Cover","contentMaterial":"Art Paper","bindingOption":"Saddle Stitch","quantity":"100"},"quantity":100}
+]
+--{{boundary}}
+Content-Disposition: form-data; name="name"
+
+Test Customer
+--{{boundary}}
+Content-Disposition: form-data; name="company"
+
+SWink Demo
+--{{boundary}}
+Content-Disposition: form-data; name="phoneNumber"
+
+0123456789
+--{{boundary}}
+Content-Disposition: form-data; name="address"
+
+123 Test Avenue
+--{{boundary}}
+Content-Disposition: form-data; name="remark"
+
+Deliver sample first
+--{{boundary}}
+Content-Disposition: form-data; name="artwork"; filename="sample.pdf"
+Content-Type: application/pdf
+
+< ./test-files/sample.pdf
+--{{boundary}}
+Content-Disposition: form-data; name="artwork"; filename="sample-copy.pdf"
+Content-Type: application/pdf
+
+< ./test-files/sample.pdf
+--{{boundary}}--
+
+###
+
+### Unsupported .txt upload (expect 400)
+POST {{baseUrl}}/api/quotations
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="cart"
+
+[
+  {"service_type":"Sticker","item_details":{"stickerType":"Transparent","quantity":"500"},"quantity":500}
+]
+--{{boundary}}
+Content-Disposition: form-data; name="name"
+
+Test Customer
+--{{boundary}}
+Content-Disposition: form-data; name="phoneNumber"
+
+0123456789
+--{{boundary}}
+Content-Disposition: form-data; name="address"
+
+123 Test Avenue
+--{{boundary}}
+Content-Disposition: form-data; name="artwork"; filename="rejected.txt"
+Content-Type: text/plain
+
+< ./test-files/rejected.txt
+--{{boundary}}--

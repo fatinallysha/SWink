@@ -1,11 +1,32 @@
 import { body, validationResult } from "express-validator";
 import { unlink } from "node:fs/promises";
 
+const clothingMaterialsByType = {
+  "T-Shirt": ["Microfiber", "Cotton"],
+  "Polo Shirt": ["Microfiber", "Polo Honeycomb"],
+  Hoodie: ["Baby Terry", "Fleece"],
+  Sweatshirt: ["Baby Terry", "Fleece"],
+  Jacket: ["Tricot", "Lycra"],
+  Jersey: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra"],
+  Apron: ["Polyester Cotton"],
+};
+const standardClothingAddOnTypes = ["Kids Size", "Collar", "Extra Size", "Muslimah", "Long Sleeve"];
+const clothingAddOnTypesByType = {
+  "T-Shirt": standardClothingAddOnTypes,
+  "Polo Shirt": standardClothingAddOnTypes,
+  Jersey: standardClothingAddOnTypes,
+  Sweatshirt: standardClothingAddOnTypes,
+  Hoodie: standardClothingAddOnTypes,
+  Jacket: standardClothingAddOnTypes,
+  Apron: ["Extra Size"],
+};
+const clothingExtraSizes = ["3XL", "4XL", "5XL", "6XL", "7XL", "8XL", "9XL", "10XL"];
+
 const serviceFields = {
   Clothing: {
     clothingType: ["T-Shirt", "Polo Shirt", "Hoodie", "Sweatshirt", "Jacket", "Jersey", "Apron"],
-    printingMethod: ["Silkscreen", "Heat Press", "DTF", "Embroidery", "Sublimation"],
-    material: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra", "Cotton", "Polo Honeycomb", "Microfiber"],
+    printingMethod: ["Sublimation", "DTF Heat Press"],
+    material: null,
     gsm: null,
     quantity: "number",
   },
@@ -170,6 +191,89 @@ export async function validateQuotation(req, res, next) {
           }
         } else if (typeof value !== "string" || value.trim() === "") {
           errors.push({ field: fieldName, message: "This field is required" });
+        }
+      }
+
+      if (serviceType === "Clothing") {
+        const allowedMaterials = clothingMaterialsByType[details.clothingType];
+        const allowedAddOns = clothingAddOnTypesByType[details.clothingType] || [];
+        if (!allowedMaterials?.includes(details.material)) {
+          errors.push({
+            field: `cart[${index}].item_details.material`,
+            message: "Select a valid material for this clothing type",
+          });
+        }
+
+        for (const field of ["kidsSize", "collar", "extraSize", "muslimah", "longSleeve"]) {
+          if (Object.hasOwn(details, field)) {
+            errors.push({
+              field: `cart[${index}].item_details.${field}`,
+              message: "Use the addOns array instead",
+            });
+          }
+        }
+
+        if (!Array.isArray(details.addOns)) {
+          errors.push({
+            field: `cart[${index}].item_details.addOns`,
+            message: "Must be an array of add-on objects",
+          });
+        } else {
+          let assignedQuantity = 0;
+          details.addOns.forEach((addOn, addOnIndex) => {
+            const addOnField = `cart[${index}].item_details.addOns[${addOnIndex}]`;
+            if (!addOn || typeof addOn !== "object" || Array.isArray(addOn)) {
+              errors.push({ field: addOnField, message: "Must be an object" });
+              return;
+            }
+
+            if (!allowedAddOns.includes(addOn.type)) {
+              errors.push({
+                field: `${addOnField}.type`,
+                message: `Add-on is not available for ${details.clothingType}`,
+              });
+            }
+
+            const addOnQuantity = Number(addOn.quantity);
+            if (!Number.isInteger(addOnQuantity) || addOnQuantity < 1) {
+              errors.push({
+                field: `${addOnField}.quantity`,
+                message: "Must be a whole number greater than 0",
+              });
+            } else {
+              assignedQuantity += addOnQuantity;
+            }
+
+            if (
+              addOn.type === "Extra Size" &&
+              !clothingExtraSizes.includes(addOn.size)
+            ) {
+              errors.push({
+                field: `${addOnField}.size`,
+                message: "Select a valid extra size",
+              });
+            } else if (
+              addOn.type !== "Extra Size" &&
+              Object.hasOwn(addOn, "size")
+            ) {
+              errors.push({
+                field: `${addOnField}.size`,
+                message: "Size is only valid for Extra Size add-ons",
+              });
+            }
+          });
+
+          const itemQuantity = Number(details.quantity);
+          if (
+            Number.isInteger(itemQuantity) &&
+            itemQuantity > 0 &&
+            assignedQuantity > itemQuantity
+          ) {
+            errors.push({
+              field: `cart[${index}].item_details.addOns`,
+              message: "Total add-on quantity cannot exceed item quantity",
+            });
+          }
         }
       }
     });
