@@ -214,6 +214,18 @@ function getKidsSizeQuantities(kidsSizeQuantities) {
   );
 }
 
+// Turns {M: "10", L: "15", XL: ""} into "M × 10, L × 15" for the cart summary.
+function formatSizeQuantities(sizeQuantities) {
+  return Object.entries(sizeQuantities || {})
+    .filter(([, quantity]) => Number(quantity) > 0)
+    .map(([size, quantity]) => `${size} × ${Number(quantity)}`)
+    .join(", ");
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function getClothingTotalQuantity(sizeQuantities, kidsSizeQuantities, includeKids = true) {
   const adultTotal = !sizeQuantities ? 0 : clothingSizeOptions.reduce((total, size) => {
     const quantity = Number(sizeQuantities[size]);
@@ -1253,13 +1265,14 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                           .filter(([name, value]) =>
                             name !== "estimated_price" &&
                             name !== "addOns" &&
+                            (!isPlainObject(value) || formatSizeQuantities(value) !== "") &&
                             (item.serviceType !== "Clothing" ||
                               (value !== undefined && value !== "" && value !== false))
                           )
                           .map(([name, value]) => (
                           <div key={name} className="flex gap-1">
                             <dt className="capitalize">{name.replace(/([A-Z])/g, " $1")}:</dt>
-                            <dd>{Array.isArray(value) ? value.join(", ") : item.serviceType === "Clothing" && typeof value === "boolean" ? "Yes" : value}</dd>
+                            <dd>{Array.isArray(value) ? value.join(", ") : isPlainObject(value) ? formatSizeQuantities(value) : item.serviceType === "Clothing" && typeof value === "boolean" ? "Yes" : value}</dd>
                           </div>
                           ))}
                         {item.serviceType === "Clothing" &&
