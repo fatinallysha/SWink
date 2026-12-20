@@ -1,5 +1,7 @@
 import { body, validationResult } from "express-validator";
 import { unlink } from "node:fs/promises";
+import { applyServerPrice, priceItem } from "../utils/pricing.js";
+import { maxArtworkFiles } from "./uploadArtwork.js";
 
 const clothingMaterialsByType = {
   "T-Shirt": ["Microfiber", "Cotton"],
@@ -191,6 +193,11 @@ export async function validateQuotation(req, res, next) {
 
   if (!Array.isArray(cart) || cart.length === 0) {
     errors.push({ field: "cart", message: "Add at least one item" });
+  } else if (cart.length > maxArtworkFiles) {
+    errors.push({
+      field: "cart",
+      message: `A quotation can have up to ${maxArtworkFiles} items`,
+    });
   } else {
     cart.forEach((item, index) => {
       const serviceType = item?.service_type;
@@ -376,6 +383,18 @@ export async function validateQuotation(req, res, next) {
 
     if (files.length !== cart.length) {
       errors.push({ field: "artwork", message: "Upload one artwork file for each item" });
+    }
+
+    // Only once everything else is valid: replace the browser's price with ours.
+    if (errors.length === 0) {
+      cart.forEach((item, index) => {
+        const result = priceItem(item.service_type, item.item_details);
+        if (result.error) {
+          errors.push({ field: `cart[${index}].item_details`, message: result.error });
+        } else {
+          applyServerPrice(item, result.price);
+        }
+      });
     }
   }
 

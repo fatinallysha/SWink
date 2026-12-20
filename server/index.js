@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { ensureAdminAccount } from "./controllers/authController.js";
 import { addMissingColumns } from "./database/migrate.js";
+import { registerLimiter, uploadLimiter } from "./middleware/rateLimits.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
@@ -17,6 +18,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 app.set("trust proxy", 1);
 
 app.use(express.json());
+app.use("/api/auth/register", registerLimiter);
+app.use("/api/quotations", uploadLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/quotations", quotationRoutes);

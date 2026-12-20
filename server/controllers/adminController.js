@@ -256,10 +256,16 @@ export async function updateQuotationDeliveryFee(req, res) {
   }
 
   const [rows] = await pool.execute(
-    "SELECT quotation_id FROM quotations WHERE quotation_id = ?",
+    "SELECT status FROM quotations WHERE quotation_id = ?",
     [id],
   );
   if (!rows[0]) return res.status(404).json({ message: "Quotation not found." });
+  // After approval the customer has been quoted a total, so it must not change.
+  if (rows[0].status !== "Quotation Requested") {
+    return res.status(409).json({
+      message: "The delivery fee can only be changed while the quotation is waiting for approval.",
+    });
+  }
   const [itemRows] = await pool.execute(
     "SELECT item_details AS details FROM quotation_items WHERE quotation_id = ?",
     [id],

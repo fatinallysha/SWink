@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import multer from "multer";
 
 const maxFileSize = 300_000_000;
+// One artwork file per cart item, so this is also the largest cart.
+export const maxArtworkFiles = 20;
 const extensionsByMimeType = {
   "image/jpeg": ".jpg",
   "image/png": ".png",
@@ -28,6 +30,7 @@ export const uploadArtwork = multer({
   }),
   limits: {
     fileSize: maxFileSize,
+    files: maxArtworkFiles,
   },
   fileFilter: (req, file, callback) => {
     if (!Object.hasOwn(extensionsByMimeType, file.mimetype)) {
@@ -59,6 +62,12 @@ export async function handleArtworkUploadError(error, req, res, next) {
     if (error.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
         message: "Artwork file must not exceed 300 MB.",
+      });
+    }
+
+    if (error.code === "LIMIT_FILE_COUNT") {
+      return res.status(400).json({
+        message: `A quotation can have up to ${maxArtworkFiles} artwork files.`,
       });
     }
 

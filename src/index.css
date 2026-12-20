@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
+  /* Brand: black and gold, matching the logo. */
   --color-primary: #d4a84f;
-  --color-primary-hover: #bd9138;
+  --color-primary-hover: #e0b865;
   --color-secondary: #9a7734;
   --color-danger: #dc2626;
   --color-success: #16a34a;
@@ -17,19 +18,33 @@
   --color-neutral-700: #404040;
   --color-neutral-800: #262626;
   --color-neutral-900: #171717;
-  --color-background: #111111;
-  --color-surface: #1c1c1c;
-  --color-border: #343434;
+
+  /* Surfaces: page < inset panels < cards. */
+  --color-background: #0d0d0d;
+  --color-surface: #171717;
+  --color-surface-muted: #121212;
+
+  /* Borders: `border` outlines cards and dividers; `border-strong` outlines
+     form fields and secondary buttons (needs more contrast to be seen). */
+  --color-border: #3d3d3d;
+  --color-border-strong: #646464;
+
   --color-text-primary: #f5f5f5;
   --color-text-secondary: #d4d4d4;
   --color-text-muted: #a3a3a3;
 }
 
 @layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
+    background: var(--color-background);
     font-family: ui-sans-serif, system-ui, sans-serif;
   }
 }

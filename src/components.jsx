@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 
 const fieldClassName =
-  "min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition placeholder:text-neutral-500 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-11 w-full rounded-md border bg-background px-3 py-2.5 text-sm text-text-primary outline-none transition placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary focus:ring-2 focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border-strong";
 
 export function FormFieldWrapper({
   label,
@@ -72,7 +72,7 @@ export function TextInput({
       className={`${fieldClassName} ${
         as === "textarea" ? "min-h-28 resize-y" : ""
       } ${isPassword ? "pr-12" : ""} ${
-        error ? "border-danger" : "border-border"
+        error ? "border-danger" : "border-border-strong"
       } ${className}`}
     />
   );
@@ -93,7 +93,7 @@ export function TextInput({
             aria-label={passwordVisible ? "Hide password" : "Show password"}
             aria-pressed={passwordVisible}
             onClick={() => setPasswordVisible((visible) => !visible)}
-            className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-lg text-text-muted transition hover:text-text-primary focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-md text-text-muted transition hover:text-text-primary focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           >
             <svg
               aria-hidden="true"
@@ -141,7 +141,7 @@ export function SelectDropdown({
         aria-invalid={Boolean(error)}
         aria-describedby={error || helperText ? `${id}-description` : undefined}
         className={`${fieldClassName} ${
-          error ? "border-danger" : "border-border"
+          error ? "border-danger" : "border-border-strong"
         } ${className}`}
       >
         {options.map((option) => (
@@ -160,11 +160,11 @@ export function SelectDropdown({
 
 const buttonStyles = {
   primary:
-    "bg-primary text-neutral-900 hover:bg-primary-hover focus-visible:outline-primary",
+    "border border-primary bg-primary text-neutral-900 hover:border-primary-hover hover:bg-primary-hover focus-visible:outline-primary",
   secondary:
-    "border border-border bg-neutral-800 text-text-primary hover:bg-neutral-700 focus-visible:outline-primary",
+    "border border-border-strong bg-surface text-text-primary hover:border-neutral-400 hover:bg-neutral-800 focus-visible:outline-primary",
   destructive:
-    "bg-danger text-white hover:bg-red-700 focus-visible:outline-danger",
+    "border border-red-700 bg-danger text-white hover:bg-red-700 focus-visible:outline-danger",
 };
 
 function Button({ variant = "primary", disabled = false, loading, children, ...props }) {
@@ -173,7 +173,7 @@ function Button({ variant = "primary", disabled = false, loading, children, ...p
       {...props}
       type={props.type || "button"}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[variant]} ${
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition sm:min-h-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[variant]} ${
         props.className || ""
       }`}
     >
@@ -199,77 +199,189 @@ export function DisabledButton(props) {
   return <Button {...props} disabled />;
 }
 
+// One colour per stage, so a list of quotations can be scanned at a glance.
+const toneStyles = {
+  amber: "bg-amber-500/10 text-amber-300 ring-amber-400/30",
+  sky: "bg-sky-500/10 text-sky-300 ring-sky-400/30",
+  violet: "bg-violet-500/10 text-violet-300 ring-violet-400/30",
+  blue: "bg-blue-500/10 text-blue-300 ring-blue-400/30",
+  cyan: "bg-cyan-500/10 text-cyan-300 ring-cyan-400/30",
+  green: "bg-green-500/10 text-green-300 ring-green-400/30",
+  red: "bg-red-500/10 text-red-300 ring-red-400/30",
+  neutral: "bg-neutral-500/10 text-neutral-300 ring-neutral-400/30",
+};
+const statusTones = {
+  "Quotation Requested": "amber",
+  "Approved – Waiting for Payment": "sky",
+  "Pending Payment Verification": "violet",
+  "Payment Rejected": "red",
+  "In Production": "blue",
+  "Ready for Pickup": "cyan",
+  "Waiting for Delivery": "cyan",
+  Completed: "green",
+  Rejected: "red",
+  Cancelled: "neutral",
+  // Older names, kept so existing callers still work.
+  pending: "amber",
+  "in-progress": "blue",
+  completed: "green",
+  cancelled: "neutral",
+  received: "cyan",
+  printing: "violet",
+  finishing: "amber",
+  delivered: "green",
+};
+
 export function StatusBadge({ status, children }) {
-  const styles = {
-    pending: "bg-amber-500/15 text-amber-300",
-    "in-progress": "bg-blue-500/15 text-blue-300",
-    completed: "bg-green-500/15 text-green-300",
-    cancelled: "bg-red-500/15 text-red-300",
-    received: "bg-cyan-500/15 text-cyan-300",
-    printing: "bg-violet-500/15 text-violet-300",
-    finishing: "bg-orange-500/15 text-orange-300",
-    delivered: "bg-green-500/15 text-green-300",
-  };
-  const variant = styles[status] ? status : "pending";
+  const tone = statusTones[status] || "neutral";
 
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-        styles[variant]
-      }`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${toneStyles[tone]}`}
     >
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {children || status}
     </span>
   );
 }
 
-export function Card({ className = "", children, ...props }) {
+// `inset` gives a darker panel, for a card that sits inside another card.
+export function Card({ className = "", inset = false, children, ...props }) {
   return (
     <section
       {...props}
-      className={`rounded-2xl border border-border bg-surface shadow-lg ${className}`}
+      className={`rounded-xl border border-border ${
+        inset ? "bg-surface-muted" : "bg-surface"
+      } ${className}`}
     >
       {children}
     </section>
   );
 }
 
-export function PageHeader({ onBack, userMenu }) {
+// Top bar shared by every page: logo on the left, account menu on the right.
+function AppHeader({ onBack, userMenu }) {
   return (
-    <header className="flex min-h-14 items-center justify-between">
-      <div className="flex items-center gap-3">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Go back"
-            className="flex size-11 items-center justify-center rounded-full text-text-secondary transition hover:bg-neutral-800 hover:text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="size-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+      <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Go back"
+              className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border-strong text-text-secondary transition hover:border-neutral-400 hover:bg-neutral-800 hover:text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
-              <path d="m15 18-6-6 6-6" />
-              <path d="M20 12H9" />
-            </svg>
-          </button>
-        )}
-        <a href="/" aria-label="SWink home" className="inline-flex items-center">
-          <img src="/logo.png" alt="SWink" className="h-28 w-28" />
-        </a>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="m15 18-6-6 6-6" />
+                <path d="M20 12H9" />
+              </svg>
+            </button>
+          )}
+          <a href="/" aria-label="SWink home" className="inline-flex items-center">
+            <img
+              src="/logo-header.jpg"
+              alt="SWink"
+              width="640"
+              height="476"
+              className="h-14 w-auto"
+            />
+          </a>
+        </div>
+        {userMenu}
       </div>
-      {userMenu}
     </header>
+  );
+}
+
+// Page frame: header bar, then the content in a centred column.
+// `width` sets the content column; `bottom` is the padding under it.
+export function PageShell({
+  children,
+  width = "max-w-6xl",
+  bottom = "pb-10 sm:pb-12",
+  onBack,
+  userMenu,
+}) {
+  return (
+    <div className="min-h-screen bg-background text-text-primary">
+      <AppHeader onBack={onBack} userMenu={userMenu} />
+      <main className={`mx-auto w-full ${width} px-4 pt-6 sm:px-6 sm:pt-8 ${bottom}`}>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+export function PageTitle({ title, description, actions }) {
+  return (
+    <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          {title}
+        </h1>
+        {description && (
+          <p className="mt-1.5 text-sm text-text-secondary">{description}</p>
+        )}
+      </div>
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+      )}
+    </div>
+  );
+}
+
+// Underlined tabs. `tabs` is [{ key, label }]; `current` is the active key.
+export function TabBar({ tabs, current, onSelect, label, className = "" }) {
+  return (
+    <nav aria-label={label} className={`flex gap-1 border-b border-border ${className}`}>
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          onClick={() => onSelect(tab.key)}
+          aria-current={current === tab.key ? "page" : undefined}
+          className={`-mb-px min-h-11 cursor-pointer whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+            current === tab.key
+              ? "border-primary text-primary"
+              : "border-transparent text-text-secondary hover:border-border-strong hover:text-text-primary"
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+const alertTones = {
+  info: "border-border border-l-primary bg-surface",
+  danger: "border-danger/40 border-l-danger bg-danger/10",
+};
+
+// A bordered notice with a coloured edge, and optional buttons on the right.
+export function Alert({ tone = "info", children, actions }) {
+  return (
+    <div
+      role="status"
+      className={`flex flex-col gap-3 rounded-lg border border-l-4 px-4 py-3 text-sm text-text-primary sm:flex-row sm:items-center sm:justify-between ${alertTones[tone]}`}
+    >
+      <div className="min-w-0">{children}</div>
+      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+    </div>
   );
 }
 
 export function EmptyState({ icon, heading, description, action }) {
   return (
-    <div className="flex flex-col items-center gap-3 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
       {icon && <div className="text-text-muted">{icon}</div>}
       <h2 className="text-lg font-semibold text-text-primary">{heading}</h2>
       <p className="max-w-sm text-sm text-text-secondary">{description}</p>
@@ -303,7 +415,7 @@ export function ErrorBanner({ message, onDismiss }) {
   return (
     <div
       role="alert"
-      className="flex items-start justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-red-200"
+      className="flex items-start justify-between gap-3 rounded-lg border border-danger/40 border-l-4 border-l-danger bg-danger/10 px-4 py-3 text-sm text-red-200"
     >
       <span>{message}</span>
       {onDismiss && (
@@ -379,10 +491,10 @@ export function FileUploadZone({ onFilesSelected, inputRef, multiple = true }) {
         setDragging(false);
         chooseFiles(event.dataTransfer.files);
       }}
-      className={`flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-8 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         dragging
           ? "border-primary bg-primary/10"
-          : "border-neutral-600 bg-neutral-900/60 hover:border-primary/70"
+          : "border-border-strong bg-background hover:border-primary/70"
       }`}
     >
       <svg

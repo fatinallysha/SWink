@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ErrorBanner, PrimaryButton } from "./components.jsx";
+import { ErrorBanner, SecondaryButton } from "./components.jsx";
 import { enablePushNotifications } from "./pushNotifications.js";
 
 export default function EnableNotificationsButton() {
@@ -23,12 +23,12 @@ export default function EnableNotificationsButton() {
   return (
     <div className="space-y-2">
       {!enabled && (
-        <PrimaryButton type="button" loading={loading} onClick={enable}>
+        <SecondaryButton type="button" loading={loading} onClick={enable}>
           Enable Notifications
-        </PrimaryButton>
+        </SecondaryButton>
       )}
       {enabled && (
-        <p role="status" className="text-sm font-medium text-success">
+        <p role="status" className="inline-flex min-h-10 items-center text-sm font-medium text-green-400">
           Notifications enabled.
         </p>
       )}
