@@ -416,15 +416,17 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation, head
                         className="flex flex-col gap-3 p-4"
                       >
                         {productImages[product.product_name] ? (
-                          <img
-                            src={productImages[product.product_name]}
-                            alt={product.product_name}
-                            className="h-20 w-full rounded-lg object-cover"
-                          />
+                          <div className="flex h-[180px] w-full items-center justify-center rounded-lg bg-neutral-100 p-2">
+                            <img
+                              src={productImages[product.product_name]}
+                              alt={product.product_name}
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
                         ) : (
                           <div
                             aria-hidden="true"
-                            className="h-20 rounded-lg border border-dashed border-border-strong bg-background"
+                            className="h-[180px] rounded-lg border border-dashed border-border-strong bg-background"
                           />
                         )}
                         <div className="min-w-0 flex-1">
