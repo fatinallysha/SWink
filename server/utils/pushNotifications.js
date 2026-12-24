@@ -1,6 +1,27 @@
 import * as webpush from "web-push";
 import pool from "../config/database.js";
 
+function isValidVapidSubject(subject) {
+  if (subject.startsWith("mailto:")) {
+    const email = subject.slice("mailto:".length);
+    const match = email.match(/^[^\s@]+@([^\s@.]+(?:\.[^\s@.]+)+)$/);
+    const domain = match?.[1].toLowerCase();
+    return Boolean(domain && domain !== "localhost"
+      && !domain.endsWith(".localhost")
+      && !domain.endsWith(".local"));
+  }
+
+  try {
+    const url = new URL(subject);
+    return url.protocol === "https:"
+      && url.hostname !== "localhost"
+      && !url.hostname.endsWith(".localhost")
+      && !url.hostname.endsWith(".local");
+  } catch {
+    return false;
+  }
+}
+
 export async function sendPushNotification(customerId, title, body) {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
@@ -9,8 +30,14 @@ export async function sendPushNotification(customerId, title, body) {
     return;
   }
 
+  const subject = process.env.VAPID_SUBJECT?.trim();
+  if (!subject || !isValidVapidSubject(subject)) {
+    console.error("Web Push not sent: VAPID_SUBJECT must be a non-local email address or HTTPS URL.");
+    return;
+  }
+
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || "mailto:notifications@swink.local",
+    subject,
     publicKey,
     privateKey,
   );
