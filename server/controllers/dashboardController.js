@@ -1,3 +1,4 @@
+import { extname } from "node:path";
 import pool from "../config/database.js";
 
 export async function getProducts(req, res, next) {
@@ -76,16 +77,13 @@ export async function getCustomerQuotationDetails(req, res, next) {
           qi.service_type,
           qi.item_details,
           qi.quantity,
-          a.artwork_id,
-          a.artwork_path
+          qi.artwork_path
         FROM quotations AS q
         LEFT JOIN quotation_items AS qi
           ON qi.quotation_id = q.quotation_id
-        LEFT JOIN artwork AS a
-          ON a.item_id = qi.item_id
         WHERE q.quotation_id = ?
           AND q.customer_id = ?
-        ORDER BY qi.item_id, a.artwork_id
+        ORDER BY qi.item_id
       `,
       [quotationId, req.user.id],
     );
@@ -114,10 +112,12 @@ export async function getCustomerQuotationDetails(req, res, next) {
         itemsById.set(row.item_id, item);
       }
 
+      // Each item has one artwork file, saved with the item when it was submitted.
+      // Only the file type is returned, so server file names are not exposed.
       if (row.artwork_path) {
         item.artwork.push({
-          artwork_id: row.artwork_id,
-          artwork_path: row.artwork_path,
+          artwork_id: row.item_id,
+          file_type: extname(row.artwork_path).slice(1).toUpperCase() || "FILE",
         });
       }
     }

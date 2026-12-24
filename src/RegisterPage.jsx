@@ -57,7 +57,7 @@ export default function RegisterPage({ onLogin, onNavigate }) {
       description="For customers requesting printing quotations."
       onBack={() => onNavigate("/login")}
     >
-      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
         <ErrorBanner message={submitError} onDismiss={() => setSubmitError("")} />
         {fields.map((field) => (
           <TextInput
@@ -73,12 +73,12 @@ export default function RegisterPage({ onLogin, onNavigate }) {
           {submitting ? "Creating account..." : "Create account"}
         </PrimaryButton>
       </form>
-      <p className="mt-4 text-sm text-text-secondary">
+      <p className="mt-6 border-t border-border pt-4 text-center text-sm text-text-secondary">
         Already have an account?{" "}
         <button
           type="button"
           onClick={() => onNavigate("/login")}
-          className="min-h-11 cursor-pointer font-semibold text-primary underline underline-offset-4"
+          className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
         >
           Log in
         </button>

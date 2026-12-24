@@ -21,9 +21,17 @@ export default function UserMenu({ user, onNavigate, onLogout, showAdminLink }) 
   }
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="hidden max-w-40 truncate text-sm text-text-secondary sm:block">
-        {user.name}
+    <div className="flex items-center gap-2 sm:gap-3">
+      <span className="hidden items-center gap-2.5 pr-1 sm:flex">
+        <span
+          aria-hidden="true"
+          className="flex size-9 items-center justify-center rounded-full border border-border-strong bg-surface text-sm font-semibold text-primary"
+        >
+          {user.name?.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+        <span className="max-w-40 truncate text-sm font-medium text-text-primary">
+          {user.name}
+        </span>
       </span>
       {user.role === "admin" && showAdminLink && (
         <SecondaryButton onClick={() => onNavigate("/admin")}>Admin</SecondaryButton>

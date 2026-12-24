@@ -36,7 +36,7 @@ export default function LoginPage({ onLogin, onNavigate }) {
       title="Log in"
       onBack={() => onNavigate("/")}
     >
-      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
         <ErrorBanner message={error} onDismiss={() => setError("")} />
         <TextInput
           label="Email"
@@ -62,12 +62,12 @@ export default function LoginPage({ onLogin, onNavigate }) {
           {submitting ? "Logging in..." : "Log in"}
         </PrimaryButton>
       </form>
-      <p className="mt-4 text-sm text-text-secondary">
+      <p className="mt-6 border-t border-border pt-4 text-center text-sm text-text-secondary">
         New customer?{" "}
         <button
           type="button"
           onClick={() => onNavigate("/register")}
-          className="min-h-11 cursor-pointer font-semibold text-primary underline underline-offset-4"
+          className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
         >
           Create an account
         </button>

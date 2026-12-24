@@ -15,7 +15,8 @@ import {
   FileUploadZone,
   FormFieldWrapper,
   LoadingSpinner,
-  PageHeader,
+  PageShell,
+  PageTitle,
   PrimaryButton,
   SecondaryButton,
   SelectDropdown,
@@ -211,6 +212,18 @@ function getKidsSizeQuantities(kidsSizeQuantities) {
       Number(kidsSizeQuantities?.[size]) > 0 ? String(Number(kidsSizeQuantities[size])) : "",
     ]),
   );
+}
+
+// Turns {M: "10", L: "15", XL: ""} into "M × 10, L × 15" for the cart summary.
+function formatSizeQuantities(sizeQuantities) {
+  return Object.entries(sizeQuantities || {})
+    .filter(([, quantity]) => Number(quantity) > 0)
+    .map(([size, quantity]) => `${size} × ${Number(quantity)}`)
+    .join(", ");
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function getClothingTotalQuantity(sizeQuantities, kidsSizeQuantities, includeKids = true) {
@@ -883,19 +896,12 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 pb-40 pt-3 text-text-primary sm:px-6 sm:pt-6 xl:pb-10">
-      <div className="mx-auto w-full max-w-[720px]">
-        <PageHeader onBack={returnToDashboard} userMenu={userMenu} />
-
-        <div className="pb-6 pt-7 sm:pt-9">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Request a Quotation
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            Add each product and its artwork to your quotation request.
-          </p>
-        </div>
-
+    <PageShell onBack={returnToDashboard} userMenu={userMenu} bottom="pb-40 xl:pb-12">
+      <PageTitle
+        title="Request a Quotation"
+        description="Add each product and its artwork to your quotation request."
+      />
+      <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
         <form onSubmit={handleSubmit} noValidate>
           <Card className="space-y-5 p-4 sm:p-7">
             {showFormError && Object.keys(errors).length > 0 && (
@@ -930,7 +936,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                           {field.options.map((option) => (
                             <label
                               key={option}
-                              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                              className="flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-background px-3 py-2 text-sm"
                             >
                               <input
                                 type="radio"
@@ -950,7 +956,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                       </fieldset>
                     ) : field.type === "checkbox" ? (
                       <div key={field.name} className="flex flex-col gap-1.5">
-                        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                        <label className="flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-background px-3 py-2 text-sm">
                           <input
                             type="checkbox"
                             name={field.name}
@@ -985,7 +991,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                     ) : field.type === "static" ? (
                       <div key={field.name} className="flex flex-col gap-1.5">
                         <p className="text-sm font-medium text-text-primary">{field.label}</p>
-                        <p className="min-h-11 rounded-lg border border-border bg-neutral-900 px-3 py-2.5 text-sm text-text-secondary">
+                        <p className="min-h-11 rounded-md border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-secondary">
                           {field.value}
                         </p>
                       </div>
@@ -1024,8 +1030,8 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             onBlur={normalizeBundleQuantity}
                             aria-invalid={Boolean(errors[field.name])}
                             aria-describedby={errors[field.name] || field.helperText ? "service-quantity-description" : undefined}
-                            className={`min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-center text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-                              errors[field.name] ? "border-danger" : "border-border"
+                            className={`min-h-11 w-full rounded-md border bg-background px-3 py-2.5 text-center text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 ${
+                              errors[field.name] ? "border-danger" : "border-border-strong"
                             }`}
                           />
                           <SecondaryButton
@@ -1084,7 +1090,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                 </div>
 
                 {serviceType === "Clothing" && details.clothingType !== "Apron" && (
-                  <section className="space-y-2 rounded-xl border border-primary/30 bg-neutral-900/50 p-3 sm:col-span-2">
+                  <section className="space-y-2 rounded-lg border border-border bg-surface-muted p-3 sm:col-span-2">
                     <div className="flex items-center justify-between gap-3">
                       <h2 className="text-sm font-semibold">Size Quantities</h2>
                       <p className="text-sm font-medium text-primary">
@@ -1116,8 +1122,8 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             value={details.sizeQuantities?.[size] ?? ""}
                             onChange={(event) => updateClothingSizeQuantity(size, event.target.value)}
                             aria-invalid={Boolean(errors[`sizeQuantities.${size}`])}
-                            className={`min-h-11 w-14 shrink-0 rounded-lg border bg-neutral-900 px-1 py-1 text-center text-xs text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-                              errors[`sizeQuantities.${size}`] ? "border-danger" : "border-border"
+                            className={`min-h-11 w-14 shrink-0 rounded-md border bg-background px-1 py-1 text-center text-xs text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 ${
+                              errors[`sizeQuantities.${size}`] ? "border-danger" : "border-border-strong"
                             }`}
                           />
                         </label>
@@ -1132,7 +1138,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                 )}
 
                 {serviceType === "Clothing" && details.clothingType !== "Apron" && (
-                  <section className="space-y-2 rounded-xl border border-primary/30 bg-neutral-900/50 p-3 sm:col-span-2">
+                  <section className="space-y-2 rounded-lg border border-border bg-surface-muted p-3 sm:col-span-2">
                     <div className="flex flex-wrap items-center gap-4">
                       <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
                         <input
@@ -1191,8 +1197,8 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                             value={details.kidsSizeQuantities?.[size] ?? ""}
                             onChange={(event) => updateKidsSizeQuantity(size, event.target.value)}
                             aria-invalid={Boolean(errors[`kidsSizeQuantities.${size}`])}
-                            className={`min-h-11 w-14 shrink-0 rounded-lg border bg-neutral-900 px-1 py-1 text-center text-xs text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-                              errors[`kidsSizeQuantities.${size}`] ? "border-danger" : "border-border"
+                            className={`min-h-11 w-14 shrink-0 rounded-md border bg-background px-1 py-1 text-center text-xs text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 ${
+                              errors[`kidsSizeQuantities.${size}`] ? "border-danger" : "border-border-strong"
                             }`}
                           />
                         </label>
@@ -1213,7 +1219,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                     onFilesSelected={setArtworkFiles}
                   />
                   {artworkFiles.filter((entry) => !entry.error).map((entry) => (
-                    <div key={entry.id} className="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
+                    <div key={entry.id} className="mt-2 flex min-h-11 items-center justify-between gap-3 rounded-md border border-border-strong bg-background px-3 py-2 text-sm">
                       <span className="truncate">{entry.file.name}</span>
                       <DestructiveButton
                         type="button"
@@ -1259,13 +1265,14 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                           .filter(([name, value]) =>
                             name !== "estimated_price" &&
                             name !== "addOns" &&
+                            (!isPlainObject(value) || formatSizeQuantities(value) !== "") &&
                             (item.serviceType !== "Clothing" ||
                               (value !== undefined && value !== "" && value !== false))
                           )
                           .map(([name, value]) => (
                           <div key={name} className="flex gap-1">
                             <dt className="capitalize">{name.replace(/([A-Z])/g, " $1")}:</dt>
-                            <dd>{Array.isArray(value) ? value.join(", ") : item.serviceType === "Clothing" && typeof value === "boolean" ? "Yes" : value}</dd>
+                            <dd>{Array.isArray(value) ? value.join(", ") : isPlainObject(value) ? formatSizeQuantities(value) : item.serviceType === "Clothing" && typeof value === "boolean" ? "Yes" : value}</dd>
                           </div>
                           ))}
                         {item.serviceType === "Clothing" &&
@@ -1360,7 +1367,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                   {["Pickup", "Bus", "Courier"].map((method) => (
                     <label
                       key={method}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border bg-neutral-900 px-3 py-2 text-sm hover:border-primary/60"
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border-strong bg-background px-3 py-2 text-sm hover:border-primary/60"
                     >
                       <input
                         type="radio"
@@ -1392,7 +1399,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                 )}
               </fieldset>
               {customerDetails.deliveryMethod === "Pickup" && (
-                <div className="sm:col-span-2 rounded-xl border border-primary/30 bg-neutral-900 p-4">
+                <div className="sm:col-span-2 rounded-lg border border-border bg-surface-muted p-4">
                   <p className="text-sm font-medium">Pickup Address</p>
                   <p className="mt-1 text-sm text-text-secondary">
                     SW Personalize Signature, Lot 26, Jalan Pasir Hor, Kg Telaga Limau Pendek, 15150 Kota Bharu, Kelantan — Open 9am to 9pm everyday.
@@ -1479,9 +1486,19 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
             {submitting ? "Submitting..." : "Submit Quotation Request"}
           </PrimaryButton>
         </form>
+        <PriceSummary
+          className="sticky top-24 hidden rounded-xl border border-border p-5 xl:block"
+          total={estimatedTotal}
+          hasEstimate={hasAnyEstimate}
+          currentEstimate={currentEstimate}
+          serviceType={serviceType}
+          pricingDetails={details}
+          cartCount={cart.length}
+          hasUnpricedCartItems={hasUnpricedCartItems}
+        />
       </div>
       <PriceSummary
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl backdrop-blur xl:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border-strong bg-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl backdrop-blur xl:hidden"
         total={estimatedTotal}
         hasEstimate={hasAnyEstimate}
         currentEstimate={currentEstimate}
@@ -1490,17 +1507,7 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
         cartCount={cart.length}
         hasUnpricedCartItems={hasUnpricedCartItems}
       />
-      <PriceSummary
-        className="fixed left-[calc(50%+380px)] top-1/2 z-40 hidden w-64 -translate-y-1/2 xl:block"
-        total={estimatedTotal}
-        hasEstimate={hasAnyEstimate}
-        currentEstimate={currentEstimate}
-        serviceType={serviceType}
-        pricingDetails={details}
-        cartCount={cart.length}
-        hasUnpricedCartItems={hasUnpricedCartItems}
-      />
-    </main>
+    </PageShell>
   );
 }
 
@@ -1550,7 +1557,7 @@ function ClothingAddOnBox({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-primary/30 bg-neutral-900/50 p-4 sm:col-span-2">
+    <section className="space-y-4 rounded-lg border border-border bg-surface-muted p-4 sm:col-span-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-sm font-semibold">Optional Add-Ons</h2>
@@ -1562,7 +1569,7 @@ function ClothingAddOnBox({
           aria-label="Select add-on"
           value={selectedType}
           onChange={selectAddOn}
-          className="min-h-11 w-full rounded-lg border border-border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-auto"
+          className="min-h-11 w-full rounded-md border border-border-strong bg-background px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 sm:w-auto"
         >
           <option value="">+ Select Add-On</option>
           {getClothingAddOnTypes(clothingType).map((type) => (
@@ -1614,8 +1621,8 @@ function ClothingAddOnBox({
                       updateAddOn(index, { quantity: event.target.value })
                     }
                     aria-invalid={Boolean(quantityError)}
-                    className={`min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-                      quantityError ? "border-danger" : "border-border"
+                    className={`min-h-11 w-full rounded-md border bg-background px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 ${
+                      quantityError ? "border-danger" : "border-border-strong"
                     }`}
                   />
                   {quantityError && (
@@ -1635,8 +1642,8 @@ function ClothingAddOnBox({
                         updateAddOn(index, { size: event.target.value })
                       }
                       aria-invalid={Boolean(sizeError)}
-                      className={`min-h-11 w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-                        sizeError ? "border-danger" : "border-border"
+                      className={`min-h-11 w-full rounded-md border bg-background px-3 py-2.5 text-sm text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 ${
+                        sizeError ? "border-danger" : "border-border-strong"
                       }`}
                     >
                       <option value="" disabled>Select size</option>
@@ -1718,10 +1725,10 @@ function PriceSummary({
     <aside
       aria-live="polite"
       aria-label="Quotation price estimate"
-      className={`rounded-2xl border border-primary/40 bg-surface p-4 shadow-xl ${className}`}
+      className={`bg-surface ${className}`}
     >
-      <p className="text-sm font-medium text-text-secondary">Estimated Total</p>
-      <p className="mt-1 text-2xl font-bold text-primary">
+      <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Estimated Total</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums text-primary xl:text-3xl">
         {hasEstimate ? formatCurrency(total) : "—"}
       </p>
       <p className="mt-1 text-xs leading-5 text-text-muted">{message}</p>
@@ -1738,16 +1745,15 @@ function SuccessPage({ user, userMenu }) {
   const navigate = useNavigate();
 
   return (
-    <main className="min-h-screen bg-background px-4 py-3 text-text-primary sm:px-6 sm:py-6">
-      <div className="mx-auto w-full max-w-[640px]">
-        <PageHeader onBack={() => navigate("/")} userMenu={userMenu} />
-        <Card className="mt-8 px-5 py-10 text-center sm:px-10">
+    <PageShell width="max-w-2xl" onBack={() => navigate("/")} userMenu={userMenu}>
+      <div>
+        <Card className="mt-4 px-5 py-10 text-center sm:px-10">
           <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="m5 12 4 4L19 6" />
             </svg>
           </div>
-          <h1 className="mt-5 text-2xl font-bold tracking-tight">Quotation request submitted</h1>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">Quotation request submitted</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-text-secondary">
             Thank you. We received your request and will send you a price soon.
           </p>
@@ -1756,16 +1762,12 @@ function SuccessPage({ user, userMenu }) {
               <EnableNotificationsButton />
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => navigate("/request-quotation")}
-            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-neutral-900 transition hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
+          <PrimaryButton type="button" onClick={() => navigate("/request-quotation")} className="mt-7">
             Back to quotation form
-          </button>
+          </PrimaryButton>
         </Card>
       </div>
-    </main>
+    </PageShell>
   );
 }
 

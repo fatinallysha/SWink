@@ -3,7 +3,8 @@ import {
   Card,
   DestructiveButton,
   FileUploadZone,
-  PageHeader,
+  PageShell,
+  PageTitle,
   PrimaryButton,
   SecondaryButton,
 } from "./components.jsx";
@@ -85,17 +86,13 @@ function ArtworkUploadPage({
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 pb-8 pt-3 text-text-primary sm:px-6 sm:pt-6">
-      <div className="mx-auto w-full max-w-[640px]">
-        <PageHeader onBack={onBack} />
-
-        <div className="pb-6 pt-7 sm:pt-9">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Upload Artwork
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            Attach your design file to this quotation request.
-          </p>
+    <PageShell width="max-w-2xl" onBack={onBack}>
+      <div>
+        <div className="pb-6">
+          <PageTitle
+            title="Upload Artwork"
+            description="Attach your design file to this quotation request."
+          />
         </div>
 
         <Card className="p-4 sm:p-6">
@@ -169,7 +166,7 @@ function ArtworkUploadPage({
           )}
         </section>
       </div>
-    </main>
+    </PageShell>
   );
 }
 

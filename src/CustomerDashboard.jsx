@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import EnableNotificationsButton from "./EnableNotificationsButton.jsx";
 import {
+  Alert,
   Card,
   EmptyState,
   ErrorBanner,
   LoadingSpinner,
-  PageHeader,
+  PageShell,
+  PageTitle,
   PrimaryButton,
   SecondaryButton,
   StatusBadge,
+  TabBar,
 } from "./components.jsx";
 
 const categories = [
@@ -54,6 +57,18 @@ async function getJson(url, signal) {
   return result;
 }
 
+function formatDetailLabel(key) {
+  const text = key.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function formatDetailValue(key, value) {
+  if (/^estimated_price$/i.test(key)) {
+    return value === null || value === undefined || value === "" ? "Price on request" : formatPrice(value);
+  }
+  return Array.isArray(value) ? value.join(", ") : String(value);
+}
+
 function formatPrice(price) {
   const amount = Number(price);
   return Number.isFinite(amount)
@@ -71,62 +86,34 @@ function formatDate(value) {
     : new Intl.DateTimeFormat("en-MY", { dateStyle: "medium" }).format(date);
 }
 
-function DashboardNavigation({
-  pathname,
-  customerId,
-  quotationDraft,
-  onRequestQuotation,
-}) {
+function DashboardNavigation({ pathname }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const links = [
-    { label: "Products", path: dashboardPath("products", customerId) },
-    { label: "Quotation History", path: dashboardPath("quotations", customerId) },
+  const productsPath = dashboardPath("products");
+  const historyPath = dashboardPath("quotations");
+  const tabs = [
+    { key: productsPath, label: "Products" },
+    { key: historyPath, label: "Quotation History" },
   ];
+  const current =
+    pathname === historyPath
+      ? historyPath
+      : ["/", "/dashboard", productsPath].includes(pathname)
+        ? productsPath
+        : null;
 
   return (
-    <nav
-      aria-label="Customer dashboard"
-      className="mb-6 flex flex-wrap gap-2 border-b border-border pb-4"
-    >
-      {links.map((link) => {
-        const active =
-          pathname === link.path.split("?")[0] ||
-          (pathname === "/" && link.path.startsWith("/dashboard/products")) ||
-          (pathname === "/dashboard" && link.path.startsWith("/dashboard/products"));
-        return (
-          <button
-            key={link.label}
-            type="button"
-            onClick={() => navigate(link.path, { state: location.state })}
-            aria-current={active ? "page" : undefined}
-            className={`min-h-11 rounded-lg px-4 py-2 text-sm font-medium transition ${
-              active
-                ? "bg-primary text-neutral-900"
-                : "text-text-secondary hover:bg-neutral-800 hover:text-text-primary"
-            }`}
-          >
-            {link.label}
-          </button>
-        );
-      })}
-      <span className="flex-1" />
-      <button
-        type="button"
-        onClick={() =>
-          onRequestQuotation(quotationRequestPath(customerId), {
-            quotationDraft,
-          })
-        }
-        className="min-h-11 rounded-lg px-4 py-2 text-sm font-medium text-text-secondary transition hover:bg-neutral-800 hover:text-text-primary"
-      >
-        New Quotation Request
-      </button>
-    </nav>
+    <TabBar
+      label="Customer dashboard"
+      tabs={tabs}
+      current={current}
+      onSelect={(path) => navigate(path, { state: location.state })}
+      className="mb-6"
+    />
   );
 }
 
-function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation }) {
+function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation, headerActions }) {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -154,20 +141,31 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation }) {
 
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Product Catalogue
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          Browse our product categories and request a quotation for the items you need.
-        </p>
-      </div>
+      <PageTitle
+        title="Product Catalogue"
+        description="Browse our product categories and request a quotation for the items you need."
+        actions={
+          <>
+            {headerActions}
+            <PrimaryButton
+              type="button"
+              onClick={() =>
+                onRequestQuotation(quotationRequestPath(customerId), {
+                  serviceType: selectedCategory?.value,
+                  quotationDraft,
+                })
+              }
+            >
+              Request Quotation
+            </PrimaryButton>
+          </>
+        }
+      />
 
       {error && (
-        <ErrorBanner
-          message={error}
-          onDismiss={() => setError("")}
-        />
+        <div className="mt-6">
+          <ErrorBanner message={error} onDismiss={() => setError("")} />
+        </div>
       )}
 
       {loading ? (
@@ -176,36 +174,48 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation }) {
           Loading products...
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
           <section aria-labelledby="categories-heading">
-            <h2 id="categories-heading" className="mb-3 text-lg font-semibold">
+            <h2
+              id="categories-heading"
+              className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-muted"
+            >
               Categories
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {categories.map((category) => (
-                <button
-                  key={category.value}
-                  type="button"
-                  onClick={() => setSelectedCategory(category)}
-                  aria-pressed={selectedCategory?.value === category.value}
-                  className={`min-h-11 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
-                    selectedCategory?.value === category.value
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-surface text-text-primary hover:border-primary/60"
-                  }`}
-                >
-                  {category.label}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+              {categories.map((category) => {
+                const selected = selectedCategory?.value === category.value;
+                return (
+                  <button
+                    key={category.value}
+                    type="button"
+                    onClick={() => setSelectedCategory(category)}
+                    aria-pressed={selected}
+                    className={`flex min-h-11 items-center justify-between gap-2 rounded-md border px-4 py-2.5 text-left text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+                      selected
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-surface text-text-primary hover:border-border-strong hover:bg-neutral-800"
+                    }`}
+                  >
+                    {category.label}
+                    <span aria-hidden="true" className="hidden text-text-muted lg:inline">
+                      ›
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
 
-          <section aria-live="polite">
+          <section aria-live="polite" className="min-w-0">
             {selectedCategory ? (
               <>
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="text-lg font-semibold">
-                    {selectedCategory.label} Products
+                  <h2 className="text-base font-semibold">
+                    {selectedCategory.label} products
+                    <span className="ml-2 text-sm font-normal text-text-muted">
+                      {categoryProducts.length}
+                    </span>
                   </h2>
                   <SecondaryButton
                     type="button"
@@ -215,21 +225,26 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation }) {
                   </SecondaryButton>
                 </div>
                 {categoryProducts.length > 0 ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {categoryProducts.map((product) => (
                       <Card
                         key={`${product.category}-${product.product_name}`}
-                        className="flex flex-col gap-3 p-4"
+                        className="flex flex-col justify-between gap-4 p-4"
                       >
                         <h3 className="text-base font-semibold">
                           {product.product_name}
                         </h3>
-                        <p className="text-sm text-text-secondary">
-                          Starting from {formatPrice(product.placeholder_price)}
-                          <span className="mt-1 block text-xs text-text-muted">
+                        <div className="border-t border-border pt-3 text-sm">
+                          <p className="text-text-secondary">
+                            Starting from{" "}
+                            <span className="font-semibold text-text-primary">
+                              {formatPrice(product.placeholder_price)}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 text-xs text-text-muted">
                             Price varies by quantity
-                          </span>
-                        </p>
+                          </p>
+                        </div>
                       </Card>
                     ))}
                   </div>
@@ -243,29 +258,16 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation }) {
                 )}
               </>
             ) : (
-              <Card className="flex min-h-48 items-center justify-center p-5">
+              <div className="flex min-h-64 items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-muted p-5">
                 <EmptyState
                   heading="Choose a category"
                   description="Select a category to browse its available products."
                 />
-              </Card>
+              </div>
             )}
           </section>
         </div>
       )}
-
-      <PrimaryButton
-        type="button"
-        onClick={() =>
-          onRequestQuotation(quotationRequestPath(customerId), {
-            serviceType: selectedCategory?.value,
-            quotationDraft,
-          })
-        }
-        className="mt-7 w-full"
-      >
-        Request Quotation
-      </PrimaryButton>
     </>
   );
 }
@@ -302,11 +304,11 @@ function QuotationDetailsModal({ quotationId, customerId, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="quotation-detail-heading"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-2xl sm:p-7"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border-strong bg-surface p-5 shadow-2xl sm:p-7"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-5 flex items-start justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h2 id="quotation-detail-heading" className="text-xl font-bold">
+            <h2 id="quotation-detail-heading" className="text-xl font-semibold tracking-tight">
               Quotation #{quotationId}
             </h2>
             {quotation && (
@@ -338,7 +340,7 @@ function QuotationDetailsModal({ quotationId, customerId, onClose }) {
             {quotation.payment_reject_reason && (
               <ErrorBanner message={`Payment rejection remark: ${quotation.payment_reject_reason}`} />
             )}
-            <Card className="mb-4 p-4">
+            <Card inset className="mb-4 p-4">
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-text-muted">Delivery Method</dt>
@@ -375,7 +377,7 @@ function QuotationDetailsModal({ quotationId, customerId, onClose }) {
             ) : (
               <div className="space-y-3">
                 {quotation.items.map((item) => (
-                  <Card key={item.item_id} className="p-4">
+                  <Card inset key={item.item_id} className="p-4">
                     <h3 className="font-semibold">
                       {item.service_type}
                       {item.quantity ? ` · Qty ${item.quantity}` : ""}
@@ -383,11 +385,9 @@ function QuotationDetailsModal({ quotationId, customerId, onClose }) {
                     <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
                       {Object.entries(item.item_details || {}).map(([key, value]) => (
                         <div key={key} className="min-w-0 text-sm">
-                          <dt className="capitalize text-text-muted">
-                            {key.replace(/([A-Z])/g, " $1")}
-                          </dt>
+                          <dt className="text-text-muted">{formatDetailLabel(key)}</dt>
                           <dd className="break-words text-text-primary">
-                            {Array.isArray(value) ? value.join(", ") : String(value)}
+                            {formatDetailValue(key, value)}
                           </dd>
                         </div>
                       ))}
@@ -398,10 +398,10 @@ function QuotationDetailsModal({ quotationId, customerId, onClose }) {
                         <ul className="mt-2 space-y-1">
                           {item.artwork.map((file, index) => (
                             <li
-                              key={`${file.artwork_path}-${index}`}
+                              key={`${file.artwork_id}-${index}`}
                               className="break-all text-sm text-text-secondary"
                             >
-                              {file.artwork_path}
+                              Artwork file ({file.file_type})
                             </li>
                           ))}
                         </ul>
@@ -437,7 +437,7 @@ function ProgressTimeline({ quotation }) {
   }[quotation.status] ?? -1;
 
   return (
-    <section aria-label="Order progress" className="mb-4 rounded-xl border border-border bg-neutral-900 p-4">
+    <section aria-label="Order progress" className="mb-4 rounded-lg border border-border bg-surface-muted p-4">
       <h3 className="font-semibold">Order progress</h3>
       {["Rejected", "Cancelled"].includes(quotation.status) ? (
         <p className="mt-2 text-sm text-text-secondary">{quotation.status}</p>
@@ -446,10 +446,10 @@ function ProgressTimeline({ quotation }) {
           {steps.map((step, index) => (
             <li
               key={step}
-              className={`rounded-lg border px-3 py-2 text-xs ${
+              className={`rounded-md border px-3 py-2 text-xs font-medium ${
                 index <= currentStep
                   ? "border-primary/50 bg-primary/10 text-primary"
-                  : "border-border text-text-muted"
+                  : "border-border bg-surface text-text-muted"
               }`}
             >
               {step}
@@ -493,21 +493,25 @@ function NotificationBanners({ onPayNow }) {
     <section aria-label="Unread notifications" className="mb-5 space-y-3">
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
       {notifications.map((notification) => (
-        <Card key={notification.id} className="flex flex-col gap-3 border-primary/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-text-primary">{notification.message}</p>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            {notification.type === "quotation_approved" && notification.quotationId && (
-              <PrimaryButton onClick={() => onPayNow(notification.quotationId)}>Pay Now</PrimaryButton>
-            )}
-            <SecondaryButton onClick={() => dismiss(notification.id)}>Dismiss</SecondaryButton>
-          </div>
-        </Card>
+        <Alert
+          key={notification.id}
+          actions={
+            <>
+              {notification.type === "quotation_approved" && notification.quotationId && (
+                <PrimaryButton onClick={() => onPayNow(notification.quotationId)}>Pay Now</PrimaryButton>
+              )}
+              <SecondaryButton onClick={() => dismiss(notification.id)}>Dismiss</SecondaryButton>
+            </>
+          }
+        >
+          {notification.message}
+        </Alert>
       ))}
     </section>
   );
 }
 
-function QuotationHistory({ customerId, onPayNow }) {
+function QuotationHistory({ customerId, onPayNow, onRequestQuotation, quotationDraft, headerActions }) {
   const [quotations, setQuotations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -536,52 +540,114 @@ function QuotationHistory({ customerId, onPayNow }) {
     return () => controller.abort();
   }, [customerId]);
 
+  function renderNextStep(quotation) {
+    if (quotation.status === "Approved – Waiting for Payment") {
+      return <PrimaryButton onClick={() => onPayNow(quotation.quotation_id)}>Pay Now</PrimaryButton>;
+    }
+    if (quotation.status === "Pending Payment Verification") {
+      return <span className="text-sm text-text-secondary">Waiting for admin to verify payment</span>;
+    }
+    if (quotation.status === "Payment Rejected") {
+      return (
+        <div className="space-y-2">
+          <p className="max-w-xs whitespace-pre-wrap text-sm text-red-200">
+            {quotation.payment_reject_reason || "Payment rejected"}
+          </p>
+          <SecondaryButton onClick={() => onPayNow(quotation.quotation_id)}>Re-upload Receipt</SecondaryButton>
+        </div>
+      );
+    }
+    if (["Completed", "Rejected", "Cancelled"].includes(quotation.status)) {
+      return <span aria-label="No further action" className="text-text-muted">—</span>;
+    }
+    return <span className="text-sm text-text-muted">{quotation.status}</span>;
+  }
+
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Quotation History
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          Review your submitted quotation requests and their details.
-        </p>
+      <PageTitle
+        title="Quotation History"
+        description="Review your submitted quotation requests and their details."
+        actions={
+          <>
+            {headerActions}
+            <PrimaryButton
+              type="button"
+              onClick={() =>
+                onRequestQuotation(quotationRequestPath(customerId), { quotationDraft })
+              }
+            >
+              New Quotation Request
+            </PrimaryButton>
+          </>
+        }
+      />
+
+      <div className="mt-6 space-y-4">
+        {!customerId && (
+          <ErrorBanner message="Log in as a customer to view quotation history." />
+        )}
+        {error && <ErrorBanner message={error} />}
       </div>
 
-      {!customerId && (
-        <ErrorBanner message="Log in as a customer to view quotation history." />
-      )}
-      {error && <ErrorBanner message={error} />}
-
       {loading ? (
-        <div className="flex min-h-40 items-center justify-center gap-3 text-text-secondary">
+        <div className="mt-6 flex min-h-40 items-center justify-center gap-3 text-text-secondary">
           <LoadingSpinner />
           Loading quotation history...
         </div>
       ) : customerId && quotations.length === 0 && !error ? (
-        <Card className="p-5">
+        <Card className="mt-6 p-5">
           <EmptyState
             heading="No quotation requests yet"
             description="Requests you submit will appear here."
           />
         </Card>
       ) : customerId && quotations.length > 0 ? (
-        <Card className="overflow-hidden">
+        <>
+        <ul className="mt-6 space-y-3 md:hidden">
+          {quotations.map((quotation) => (
+            <li key={quotation.quotation_id}>
+              <Card className="overflow-hidden">
+                <div className="flex items-start justify-between gap-3 border-b border-border bg-surface-muted px-4 py-3">
+                  <div>
+                    <p className="font-semibold tabular-nums">#{quotation.quotation_id}</p>
+                    <p className="mt-0.5 text-xs text-text-muted">
+                      {formatDate(quotation.date_submitted)} · {quotation.total_items} {Number(quotation.total_items) === 1 ? "item" : "items"}
+                    </p>
+                  </div>
+                  <StatusBadge status={quotation.status}>{quotation.status}</StatusBadge>
+                </div>
+                <div className="space-y-3 px-4 py-3">
+                  {renderNextStep(quotation)}
+                  <SecondaryButton
+                    type="button"
+                    className="w-full"
+                    onClick={() => setSelectedQuotationId(quotation.quotation_id)}
+                  >
+                    View Details
+                  </SecondaryButton>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+        <Card className="mt-6 hidden overflow-hidden md:block">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="border-b border-border bg-neutral-900 text-text-secondary">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="border-b border-border bg-surface-muted text-xs uppercase tracking-wider text-text-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">Quotation ID</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Date Submitted</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Total Items</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Next Step</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Action</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Quotation ID</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Date Submitted</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Status</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Total Items</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Next Step</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {quotations.map((quotation) => (
-                  <tr key={quotation.quotation_id}>
-                    <td className="px-4 py-3 font-medium">
+                  <tr key={quotation.quotation_id} className="transition hover:bg-neutral-800/40">
+                    <td className="px-4 py-3 font-semibold tabular-nums">
                       #{quotation.quotation_id}
                     </td>
                     <td className="px-4 py-3 text-text-secondary">
@@ -594,20 +660,7 @@ function QuotationHistory({ customerId, onPayNow }) {
                     </td>
                     <td className="px-4 py-3">{quotation.total_items}</td>
                     <td className="px-4 py-3">
-                      {quotation.status === "Approved – Waiting for Payment" ? (
-                        <PrimaryButton onClick={() => onPayNow(quotation.quotation_id)}>Pay Now</PrimaryButton>
-                      ) : quotation.status === "Pending Payment Verification" ? (
-                        <span className="text-sm text-text-secondary">Waiting for admin to verify payment</span>
-                      ) : quotation.status === "Payment Rejected" ? (
-                        <div className="space-y-2">
-                          <p className="max-w-xs whitespace-pre-wrap text-sm text-red-200">
-                            {quotation.payment_reject_reason || "Payment rejected"}
-                          </p>
-                          <SecondaryButton onClick={() => onPayNow(quotation.quotation_id)}>Re-upload Receipt</SecondaryButton>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-text-muted">{quotation.status}</span>
-                      )}
+                      {renderNextStep(quotation)}
                     </td>
                     <td className="px-4 py-3">
                       <SecondaryButton
@@ -625,6 +678,7 @@ function QuotationHistory({ customerId, onPayNow }) {
             </table>
           </div>
         </Card>
+        </>
       ) : null}
 
       {selectedQuotationId && customerId && (
@@ -712,14 +766,10 @@ function CustomerPaymentPage({ quotationId }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Payment for quotation #{quotation.quotation_id}
-        </h1>
-        <p className="mt-2 text-sm text-text-secondary">
-          Upload proof of payment to continue your order.
-        </p>
-      </div>
+      <PageTitle
+        title={`Payment for quotation #${quotation.quotation_id}`}
+        description="Upload proof of payment to continue your order."
+      />
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
 
       <Card className="p-4 sm:p-5">
@@ -729,7 +779,7 @@ function CustomerPaymentPage({ quotationId }) {
             const details = item.item_details || {};
             const estimatedPrice = details.estimated_price ?? details.Estimated_price;
             return (
-              <article key={item.item_id} className="rounded-xl border border-border bg-neutral-900 p-4">
+              <article key={item.item_id} className="rounded-lg border border-border bg-surface-muted p-4">
                 <div className="flex flex-wrap justify-between gap-2">
                   <h3 className="font-semibold">
                     {item.service_type}{item.quantity ? ` · Qty ${item.quantity}` : ""}
@@ -739,9 +789,9 @@ function CustomerPaymentPage({ quotationId }) {
                 <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
                   {Object.entries(details).map(([key, value]) => (
                     <div key={key} className="text-sm">
-                      <dt className="capitalize text-text-muted">{key.replace(/([A-Z])/g, " $1")}</dt>
+                      <dt className="text-text-muted">{formatDetailLabel(key)}</dt>
                       <dd className="break-words text-text-primary">
-                        {Array.isArray(value) ? value.join(", ") : String(value)}
+                        {formatDetailValue(key, value)}
                       </dd>
                     </div>
                   ))}
@@ -771,7 +821,7 @@ function CustomerPaymentPage({ quotationId }) {
           <img
             src="/payment-qr-placeholder.svg"
             alt="Placeholder for SWink payment QR code"
-            className="size-40 rounded-lg border border-border"
+            className="size-40 rounded-lg border border-border-strong bg-white p-1"
           />
           <span className="text-xs text-text-muted">QR code placeholder</span>
         </div>
@@ -806,7 +856,7 @@ function CustomerPaymentPage({ quotationId }) {
                 setFile(event.currentTarget.files?.[0] || null);
                 setError("");
               }}
-              className="min-h-11 w-full rounded-lg border border-border bg-neutral-900 px-3 py-2 text-sm file:mr-3 file:min-h-8 file:rounded-md file:border-0 file:bg-neutral-700 file:px-3 file:font-semibold file:text-text-primary"
+              className="min-h-11 w-full rounded-md border border-border-strong bg-background px-3 py-2 text-sm file:mr-3 file:min-h-8 file:rounded-md file:border file:border-border-strong file:bg-neutral-800 file:px-3 file:font-semibold file:text-text-primary"
             />
             <PrimaryButton type="submit" loading={saving} className="mt-4">
               Confirm Payment
@@ -814,11 +864,11 @@ function CustomerPaymentPage({ quotationId }) {
           </form>
         </Card>
       ) : quotation.status === "Pending Payment Verification" ? (
-        <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-text-primary">
+        <p role="status" className="rounded-lg border border-primary/40 border-l-4 border-l-primary bg-primary/10 px-4 py-3 text-sm text-text-primary">
           Waiting for admin to verify payment.
         </p>
       ) : (
-        <p role="status" className="rounded-xl border border-border bg-neutral-900 px-4 py-3 text-sm text-text-secondary">
+        <p role="status" className="rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm text-text-secondary">
           Payment is not available for this quotation status: {quotation.status}.
         </p>
       )}
@@ -835,6 +885,9 @@ export default function CustomerDashboard({ user, userMenu }) {
   const isHistory = pathname === "/dashboard/quotations";
   const isPayment = pathname.startsWith("/dashboard/payment/");
   const paymentQuotationId = isPayment ? pathname.split("/")[3] : null;
+
+  // Shown beside the page title for logged-in customers.
+  const headerActions = user?.role === "user" ? <EnableNotificationsButton /> : null;
 
   function onPayNow(quotationId) {
     navigate(`/dashboard/payment/${encodeURIComponent(quotationId)}`);
@@ -864,35 +917,29 @@ export default function CustomerDashboard({ user, userMenu }) {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 pb-10 pt-3 text-text-primary sm:px-6 sm:pt-6">
-      <div className="mx-auto w-full max-w-6xl">
-        <PageHeader userMenu={userMenu} />
-        {user?.role === "user" && (
-          <NotificationBanners onPayNow={onPayNow} />
-        )}
-        {user?.role === "user" && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <EnableNotificationsButton />
-          </div>
-        )}
-        <DashboardNavigation
-          pathname={pathname}
+    <PageShell userMenu={userMenu}>
+      {user?.role === "user" && (
+        <NotificationBanners onPayNow={onPayNow} />
+      )}
+      <DashboardNavigation pathname={pathname} />
+      {isPayment ? (
+        <CustomerPaymentPage quotationId={paymentQuotationId} />
+      ) : isHistory ? (
+        <QuotationHistory
+          customerId={customerId}
+          onPayNow={onPayNow}
+          onRequestQuotation={onRequestQuotation}
+          quotationDraft={quotationDraft}
+          headerActions={headerActions}
+        />
+      ) : (
+        <ProductCatalogue
           customerId={customerId}
           quotationDraft={quotationDraft}
           onRequestQuotation={onRequestQuotation}
+          headerActions={headerActions}
         />
-        {isPayment ? (
-          <CustomerPaymentPage quotationId={paymentQuotationId} />
-        ) : isHistory ? (
-          <QuotationHistory customerId={customerId} onPayNow={onPayNow} />
-        ) : (
-          <ProductCatalogue
-            customerId={customerId}
-            quotationDraft={quotationDraft}
-            onRequestQuotation={onRequestQuotation}
-          />
-        )}
-      </div>
-    </main>
+      )}
+    </PageShell>
   );
 }

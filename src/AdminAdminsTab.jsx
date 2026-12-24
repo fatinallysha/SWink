@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { addAdmin, fetchAdmins } from "./adminApi.js";
-import { Card, ErrorBanner, PrimaryButton, TextInput } from "./components.jsx";
+import { Card, ErrorBanner, PageTitle, PrimaryButton, TextInput } from "./components.jsx";
 import LoadState from "./LoadState.jsx";
 import useLoad from "./useLoad.js";
 
@@ -64,55 +64,68 @@ export default function AdminAdminsTab() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admins</h1>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          Admins can see all quotations, change their status and add other admins.
-        </p>
-      </div>
+      <PageTitle
+        title="Admins"
+        description="Admins can see all quotations, change their status and add other admins."
+      />
 
-      <Card className="p-4 sm:p-6" aria-labelledby="add-admin-heading">
-        <h2 id="add-admin-heading" className="mb-4 text-lg font-semibold">Add new admin</h2>
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
-          <ErrorBanner message={submitError} onDismiss={() => setSubmitError("")} />
-          {added && (
-            <p role="status" className="break-words rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-green-200">
-              Admin added: {added}
-            </p>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card className="overflow-hidden" aria-labelledby="add-admin-heading">
+          <h2 id="add-admin-heading" className="border-b border-border bg-surface-muted px-5 py-3 text-sm font-semibold uppercase tracking-wider text-text-muted">
+            Add new admin
+          </h2>
+          <form onSubmit={handleSubmit} noValidate className="space-y-5 p-5">
+            <ErrorBanner message={submitError} onDismiss={() => setSubmitError("")} />
+            {added && (
+              <p role="status" className="break-words rounded-lg border border-success/40 border-l-4 border-l-success bg-success/10 px-4 py-3 text-sm text-green-200">
+                Admin added: {added}
+              </p>
+            )}
+            {fields.map((field) => (
+              <TextInput
+                key={field.name}
+                {...field}
+                required
+                value={values[field.name]}
+                onChange={updateField}
+                error={errors[field.name]}
+              />
+            ))}
+            <PrimaryButton type="submit" loading={submitting} className="w-full">
+              {submitting ? "Adding admin..." : "Add admin"}
+            </PrimaryButton>
+          </form>
+        </Card>
+
+        <section aria-labelledby="admin-list-heading">
+          {!admins || error ? (
+            <LoadState error={error} onRetry={reload} />
+          ) : (
+            <Card className="overflow-hidden">
+              <h2 id="admin-list-heading" className="flex items-center justify-between border-b border-border bg-surface-muted px-5 py-3 text-sm font-semibold uppercase tracking-wider text-text-muted">
+                Current admins
+                <span className="font-normal normal-case tracking-normal">{admins.length}</span>
+              </h2>
+              <ul className="divide-y divide-border">
+                {admins.map((admin) => (
+                  <li key={admin.id} className="flex items-center gap-3 px-5 py-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border-strong bg-background text-sm font-semibold text-primary"
+                    >
+                      {admin.name?.trim().charAt(0).toUpperCase() || "?"}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="break-words font-medium">{admin.name}</p>
+                      <p className="break-words text-sm text-text-secondary">{admin.email}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
           )}
-          {fields.map((field) => (
-            <TextInput
-              key={field.name}
-              {...field}
-              required
-              value={values[field.name]}
-              onChange={updateField}
-              error={errors[field.name]}
-            />
-          ))}
-          <PrimaryButton type="submit" loading={submitting} className="w-full">
-            {submitting ? "Adding admin..." : "Add admin"}
-          </PrimaryButton>
-        </form>
-      </Card>
-
-      <section aria-labelledby="admin-list-heading">
-        <h2 id="admin-list-heading" className="mb-3 text-lg font-semibold">Current admins</h2>
-        {!admins || error ? (
-          <LoadState error={error} onRetry={reload} />
-        ) : (
-          <Card>
-            <ul className="divide-y divide-border">
-              {admins.map((admin) => (
-                <li key={admin.id} className="px-4 py-3">
-                  <p className="break-words font-medium">{admin.name}</p>
-                  <p className="break-words text-sm text-text-secondary">{admin.email}</p>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
