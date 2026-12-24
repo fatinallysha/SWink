@@ -39,6 +39,14 @@ export async function register(values) {
   return (await request("register", values)).user;
 }
 
+export function requestPasswordReset(email) {
+  return request("forgot-password", { email });
+}
+
+export function resetPassword(token, password) {
+  return request("reset-password", { token, password });
+}
+
 export function logout() {
   return request("logout", {});
 }

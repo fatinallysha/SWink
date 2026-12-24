@@ -22,7 +22,7 @@ function isValidVapidSubject(subject) {
   }
 }
 
-export async function sendPushNotification(customerId, title, body) {
+export async function sendPushNotification(customerId, title, body, url = "/dashboard/quotations") {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) {
@@ -52,7 +52,7 @@ export async function sendPushNotification(customerId, title, body) {
           endpoint: subscription.endpoint,
           keys: { p256dh: subscription.p256dh, auth: subscription.auth },
         },
-        JSON.stringify({ title, body, url: "/dashboard/quotations" }),
+        JSON.stringify({ title, body, url }),
       );
     } catch (error) {
       console.error(`Could not send web push notification to subscription ${subscription.id}:`, error);

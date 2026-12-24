@@ -7,7 +7,9 @@ import { addMissingColumns } from "./database/migrate.js";
 import { registerLimiter, uploadLimiter } from "./middleware/rateLimits.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import invoiceRoutes from "./routes/invoiceRoutes.js";
 import quotationRoutes from "./routes/quotationRoutes.js";
 import pushRoutes from "./routes/pushRoutes.js";
 
@@ -22,6 +24,8 @@ app.use("/api/auth/register", registerLimiter);
 app.use("/api/quotations", uploadLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/invoices", invoiceRoutes);
 app.use("/api/quotations", quotationRoutes);
 app.use("/api/push", pushRoutes);
 app.use("/api", dashboardRoutes);

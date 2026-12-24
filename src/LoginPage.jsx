@@ -58,6 +58,15 @@ export default function LoginPage({ onLogin, onNavigate }) {
           value={values.password}
           onChange={updateField}
         />
+        <div className="text-right">
+          <button
+            type="button"
+            onClick={() => onNavigate("/forgot-password")}
+            className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
+          >
+            Forgot password?
+          </button>
+        </div>
         <PrimaryButton type="submit" loading={submitting} className="w-full">
           {submitting ? "Logging in..." : "Log in"}
         </PrimaryButton>

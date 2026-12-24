@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { artworkUrl, fetchQuotations, paymentReceiptUrl, saveDeliveryFee, saveQuotationStatus } from "./adminApi.js";
 import { Card, DestructiveButton, EmptyState, ErrorBanner, PageTitle, PrimaryButton, SecondaryButton, SelectDropdown, StatusBadge, TextInput } from "./components.jsx";
 import { formatDate } from "./dates.js";
+import { hasInvoice, linkButtonClassName } from "./invoice.js";
 import LoadState from "./LoadState.jsx";
 import { isOpen, statusOptions, summarise } from "./quotationPriority.js";
 import useLoad from "./useLoad.js";
@@ -360,7 +361,12 @@ function QuotationCard({ quotation, focused, onStatusSaved, onFeeSaved }) {
             <PrimaryButton disabled={saving} onClick={() => setStatus("Completed")}>Mark Completed</PrimaryButton>
           )}
         </div>
-        <SecondaryButton className="ml-auto" aria-expanded={showDetails} onClick={() => setShowDetails((open) => !open)}>
+        {hasInvoice(quotation.status) && (
+          <a href={`/invoice/${quotation.id}`} target="_blank" rel="noreferrer" className={`ml-auto ${linkButtonClassName}`}>
+            Invoice
+          </a>
+        )}
+        <SecondaryButton className={hasInvoice(quotation.status) ? "" : "ml-auto"} aria-expanded={showDetails} onClick={() => setShowDetails((open) => !open)}>
           {showDetails ? "Hide details" : "Show details"}
         </SecondaryButton>
       </div>

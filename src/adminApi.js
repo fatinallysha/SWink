@@ -48,6 +48,22 @@ export const artworkUrl = (itemId) => `/api/admin/quotation-items/${itemId}/artw
 export const paymentReceiptUrl = (quotationId) =>
   `/api/admin/quotations/${quotationId}/payment-receipt`;
 
+export async function fetchChats() {
+  return (await request("chats")).chats;
+}
+
+export async function fetchChatMessages(customerId) {
+  return (await request(`chats/${customerId}/messages`)).messages;
+}
+
+export async function sendChatMessage(customerId, body) {
+  return (await request(`chats/${customerId}/messages`, withJson("POST", { body }))).message;
+}
+
+export function markChatRead(customerId, upToId) {
+  return request(`chats/${customerId}/read`, withJson("POST", { upToId }));
+}
+
 export async function fetchAdmins() {
   return (await request("admins")).admins;
 }

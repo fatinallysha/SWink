@@ -341,7 +341,7 @@ export function PageTitle({ title, description, actions }) {
 // Underlined tabs. `tabs` is [{ key, label }]; `current` is the active key.
 export function TabBar({ tabs, current, onSelect, label, className = "" }) {
   return (
-    <nav aria-label={label} className={`flex gap-1 border-b border-border ${className}`}>
+    <nav aria-label={label} className={`flex gap-1 overflow-x-auto border-b border-border ${className}`}>
       {tabs.map((tab) => (
         <button
           key={tab.key}
@@ -387,6 +387,18 @@ export function EmptyState({ icon, heading, description, action }) {
       <p className="max-w-sm text-sm text-text-secondary">{description}</p>
       {action}
     </div>
+  );
+}
+
+export function UnreadBadge({ count, className = "" }) {
+  if (!count) return null;
+  return (
+    <span
+      className={`inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-xs font-bold leading-none text-white ${className}`}
+    >
+      {count > 99 ? "99+" : count}
+      <span className="sr-only"> unread</span>
+    </span>
   );
 }
 

@@ -230,3 +230,36 @@ CREATE TABLE IF NOT EXISTS notifications (
     FOREIGN KEY (quotation_id) REFERENCES quotations (quotation_id)
     ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Chat between a customer and the admins: one thread per customer.
+CREATE TABLE IF NOT EXISTS chat_messages (
+  message_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  customer_id INT UNSIGNED NOT NULL,
+  sender_id INT UNSIGNED NULL,
+  sender_role ENUM('user', 'admin') NOT NULL,
+  body TEXT NOT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (message_id),
+  KEY idx_chat_messages_thread (customer_id, message_id),
+  KEY idx_chat_messages_unread (sender_role, is_read, customer_id),
+  CONSTRAINT fk_chat_messages_customer
+    FOREIGN KEY (customer_id) REFERENCES users (user_id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_chat_messages_sender
+    FOREIGN KEY (sender_id) REFERENCES users (user_id)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One-time links for "Forgot password". Only a hash of each link's token is kept.
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash CHAR(64) NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  PRIMARY KEY (token_hash),
+  KEY idx_password_resets_user_id (user_id),
+  CONSTRAINT fk_password_resets_user
+    FOREIGN KEY (user_id) REFERENCES users (user_id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB;
