@@ -15,6 +15,7 @@ import {
   StatusBadge,
   TabBar,
 } from "./components.jsx";
+import { hasInvoice, linkButtonClassName } from "./invoice.js";
 
 const categories = [
   { label: "Clothing", value: "Clothing", aliases: ["Clothing"] },
@@ -85,6 +86,15 @@ function formatDate(value) {
   return Number.isNaN(date.getTime())
     ? "Date unavailable"
     : new Intl.DateTimeFormat("en-MY", { dateStyle: "medium" }).format(date);
+}
+
+function InvoiceLink({ quotation, className = "" }) {
+  if (!hasInvoice(quotation.status)) return null;
+  return (
+    <a href={`/invoice/${quotation.quotation_id}`} className={`${linkButtonClassName} ${className}`}>
+      Invoice
+    </a>
+  );
 }
 
 function DashboardNavigation({ pathname }) {
@@ -627,6 +637,7 @@ function QuotationHistory({ customerId, onPayNow, onRequestQuotation, quotationD
                   >
                     View Details
                   </SecondaryButton>
+                  <InvoiceLink quotation={quotation} className="w-full" />
                 </div>
               </Card>
             </li>
@@ -672,6 +683,7 @@ function QuotationHistory({ customerId, onPayNow, onRequestQuotation, quotationD
                       >
                         View Details
                       </SecondaryButton>
+                      <InvoiceLink quotation={quotation} className="ml-2" />
                     </td>
                   </tr>
                 ))}

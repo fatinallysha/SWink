@@ -48,3 +48,19 @@
     font-family: ui-sans-serif, system-ui, sans-serif;
   }
 }
+
+/* Leave room so the floating chat button never covers the last control on a page. */
+body:has([data-chat-button]) main {
+  padding-bottom: 6rem;
+}
+
+/* Print only the invoice: white paper, no screen chrome. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+    min-height: 0;
+  }
+}

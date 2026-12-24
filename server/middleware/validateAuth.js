@@ -35,6 +35,16 @@ export const validateLogin = [
   rejectInvalid,
 ];
 
+export const validateForgotPassword = [emailText(), rejectInvalid];
+
+export const validateResetPassword = [
+  body("token").isString().withMessage("This reset link is not valid.").bail()
+    .isLength({ min: 20, max: 100 }).withMessage("This reset link is not valid."),
+  body("password").isString().withMessage("Enter a password.").bail()
+    .isLength({ min: 8, max: 128 }).withMessage("Use a password with 8 to 128 characters."),
+  rejectInvalid,
+];
+
 const accountValidators = (minPassword) => [
   body("name")
     .isString()

@@ -83,7 +83,26 @@ variables to the app service, and redeploy. After the first admin login, remove
 Hiding a page in React is not protection by itself. Protect every private API
 route with `requireRole` from `server/middleware/auth.js`.
 
-Not included yet: password reset, email verification, and changing passwords.
+**Forgot password** emails a one-time link that works for 30 minutes. Set
+`MAIL_FROM`, `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` (a sender address
+validated in Mailjet, and its two API keys) on Railway, which blocks SMTP below the Pro plan. `SMTP_*` settings also
+work where SMTP is allowed. Set `APP_URL` if the site uses its own domain. On
+localhost with no email set up, the link is printed in the server log.
+
+Not included yet: email verification.
+
+## Chat
+
+Logged-in customers get a **Chat** button on every page. Each customer has one
+private thread, shared by all admins, who reply from `/admin/messages`. New
+messages appear within a few seconds (the page polls the server). The
+`chat_messages` table is created automatically when the server starts.
+
+## Invoices
+
+Once a quotation is approved, the customer (Quotation History) and the admin
+(Quotations) get an **Invoice** button. The invoice page prints or saves as PDF.
+It shows **Paid** after the admin confirms the payment receipt.
 
 ## Admin dashboard
 
@@ -91,6 +110,7 @@ Not included yet: password reset, email verification, and changing passwords.
 | --- | --- | --- |
 | Home | `/admin` | Shows which open quotation to prioritise |
 | Quotations | `/admin/quotations` | Lists requests, artwork downloads and status |
+| Messages | `/admin/messages` | Chats with customers |
 | Admins | `/admin/admins` | Adds new admins (password: 12+ characters) |
 
 Home prioritises the oldest `Pending Payment Verification` first, followed by

@@ -18,9 +18,21 @@ export const registerLimiter = limiter({
   message: "Too many sign-ups from this address. Please try again later.",
 });
 
+export const chatLimiter = limiter({
+  windowMs: 60 * 1000,
+  limit: 30,
+  message: "You are sending messages too quickly. Please wait a moment.",
+});
+
 // Quotation requests and payment receipts carry large file uploads.
 export const uploadLimiter = limiter({
   windowMs: 15 * 60 * 1000,
   limit: 30,
   message: "Too many uploads. Please wait a few minutes and try again.",
+});
+
+export const passwordResetLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: "Too many password reset attempts. Please wait 15 minutes.",
 });

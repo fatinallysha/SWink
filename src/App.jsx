@@ -7,6 +7,10 @@ import {
   useNavigate,
 } from "react-router-dom";
 import AdminPage from "./AdminPage.jsx";
+import ChatWidget from "./ChatWidget.jsx";
+import ForgotPasswordPage from "./ForgotPasswordPage.jsx";
+import InvoicePage from "./InvoicePage.jsx";
+import ResetPasswordPage from "./ResetPasswordPage.jsx";
 import { fetchCurrentUser, logout } from "./authApi.js";
 import {
   Card,
@@ -400,6 +404,7 @@ function App() {
   const authProps = { onLogin: setUser, onNavigate: navigate };
 
   return (
+    <>
     <Routes>
       <Route path="/" element={<CustomerDashboard user={user} userMenu={userMenu} />} />
       <Route path="/dashboard/*" element={<CustomerDashboard user={user} userMenu={userMenu} />} />
@@ -424,6 +429,23 @@ function App() {
       />
       <Route path="/quotation-success" element={<SuccessPage user={user} userMenu={userMenu} />} />
       <Route path="/login" element={user ? <PageLoading /> : <LoginPage {...authProps} />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage onNavigate={navigate} />} />
+      <Route
+        path="/reset-password"
+        element={<ResetPasswordPage onReset={() => setUser(null)} onNavigate={navigate} />}
+      />
+      <Route
+        path="/invoice/:quotationId"
+        element={
+          user === undefined ? (
+            <PageLoading />
+          ) : !user ? (
+            <Navigate to="/login" replace state={{ from: location }} />
+          ) : (
+            <InvoicePage />
+          )
+        }
+      />
       <Route path="/register" element={user ? <PageLoading /> : <RegisterPage {...authProps} />} />
       <Route
         path="/admin/*"
@@ -437,6 +459,8 @@ function App() {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    {user?.role === "user" && !pathname.startsWith("/invoice/") && <ChatWidget key={user.id} />}
+    </>
   );
 }
 
