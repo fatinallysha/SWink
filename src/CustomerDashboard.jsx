@@ -35,6 +35,97 @@ const categories = [
   { label: "Name Card", value: "Name Card", aliases: ["Name Card"] },
 ];
 
+const clothingMaterials = {
+  "T-Shirt": ["Microfiber", "Cotton"],
+  "Polo Shirt": ["Microfiber", "Polo Honeycomb"],
+  Hoodie: ["Baby Terry", "Fleece"],
+  Sweatshirt: ["Baby Terry", "Fleece"],
+  Jacket: ["Tricot", "Lycra"],
+  Jersey: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra"],
+  Apron: ["Polyester Cotton"],
+};
+
+function ProductCriteria({ product }) {
+  const category = product.category;
+  let lines = [];
+
+  if (category === "Clothing") {
+    const name = product.product_name;
+    const materials = clothingMaterials[name] || [];
+    lines.push({ label: "Materials", value: materials.join(", ") });
+    if (name !== "Apron") {
+      lines.push({ label: "Printing", value: "Sublimation, DTF Heat Press" });
+      lines.push({
+        label: "GSM",
+        value: ["T-Shirt", "Jersey", "Polo Shirt"].includes(name)
+          ? "155–280 GSM"
+          : "180–320 GSM",
+      });
+      lines.push({
+        label: "Add-ons",
+        value: "Extra size 3XL–10XL (+RM2 to +RM9/pc); Kids -RM2/pc; Collar +RM2/pc; Muslimah +RM5/pc; Long sleeve +RM2/pc",
+      });
+    } else {
+      lines.push({ label: "Printing", value: "Sublimation, DTF Heat Press" });
+      lines.push({ label: "Note", value: "No GSM or add-ons" });
+    }
+  } else if (category === "Banner") {
+    lines = [
+      { label: "Products", value: "Banner, Bunting, Backdrop, Roll-Up Banner" },
+      { label: "Finishing", value: "Eyelets / Hole, Rope, Pipe" },
+      { label: "Size", value: "Width × Height (inches)" },
+    ];
+  } else if (category === "Sticker") {
+    const types = ["Transparent", "Waterproof", "Label Sticker", "PVC Outdoor"];
+    lines = [{ label: "Types", value: types.join(", ") }];
+  } else if (category === "Booklet") {
+    lines = [
+      { label: "Cover", value: "Hard Cover, Soft Cover" },
+      { label: "Content", value: "Simili, Art Paper" },
+      { label: "Binding", value: "Wire-O-Ring, Perfect Binding, Saddle Stitch" },
+      { label: "Pages", value: "Including front and back cover" },
+    ];
+  } else if (category === "Flyers / Brochures") {
+    const size = product.product_name.startsWith("A4")
+      ? "A4"
+      : product.product_name.startsWith("A5")
+        ? "A5"
+        : "DL";
+    lines = [
+      { label: "Size", value: size },
+      { label: "Fold", value: "None, Bi-Fold, Tri-Fold, Z-Fold" },
+      { label: "Paper", value: "128 gsm, 157 gsm, 210 gsm" },
+    ];
+  } else if (category === "Gifts & Corporate Items") {
+    lines = [
+      { label: "Products", value: "Mug, Keychain, Lanyard, Notebook, Pen, Tumbler, USB Drive, Calendar" },
+      { label: "Printing", value: "UV Print, Laser Engraving, Sublimation, Silkscreen" },
+      { label: "Packaging", value: "Yes / No" },
+    ];
+  } else if (category === "Name Card") {
+    lines = [
+      { label: "Size", value: product.product_name.startsWith("Custom") ? "Custom" : "Standard" },
+      { label: "Paper", value: "260 gsm, 310 gsm, Art Card, Linen, Kraft" },
+      { label: "Printing", value: "Single / Double Sided" },
+      { label: "Corners", value: "Square / Rounded" },
+      { label: "Lamination", value: "Matte, Gloss, None" },
+    ];
+  }
+
+  if (lines.length === 0) return null;
+
+  return (
+    <dl className="space-y-1 text-xs leading-5 text-text-muted">
+      {lines.map((line) => (
+        <div key={line.label} className="flex min-w-0 gap-1.5">
+          <dt className="shrink-0 font-medium text-text-secondary">{line.label}:</dt>
+          <dd className="min-w-0">{line.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function dashboardPath(view, customerId) {
   return `/dashboard/${view}`;
 }
@@ -240,11 +331,20 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation, head
                     {categoryProducts.map((product) => (
                       <Card
                         key={`${product.category}-${product.product_name}`}
-                        className="flex flex-col justify-between gap-4 p-4"
+                        className="flex flex-col gap-3 p-4"
                       >
-                        <h3 className="text-base font-semibold">
-                          {product.product_name}
-                        </h3>
+                        <div
+                          aria-hidden="true"
+                          className="h-20 rounded-lg border border-dashed border-border-strong bg-background"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-semibold">
+                            {product.product_name}
+                          </h3>
+                          <div className="mt-2">
+                            <ProductCriteria product={product} />
+                          </div>
+                        </div>
                         <div className="border-t border-border pt-3 text-sm">
                           <p className="text-text-secondary">
                             Starting from{" "}
