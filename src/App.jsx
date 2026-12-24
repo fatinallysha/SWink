@@ -25,6 +25,7 @@ import {
 import CustomerDashboard from "./CustomerDashboard.jsx";
 import EnableNotificationsButton from "./EnableNotificationsButton.jsx";
 import LoginPage from "./LoginPage.jsx";
+import NotificationInfoBanner from "./NotificationInfoBanner.jsx";
 import {
   calculateEstimatedPrice,
   getMinimumQuantity,
@@ -1758,8 +1759,11 @@ function SuccessPage({ user, userMenu }) {
             Thank you. We received your request and will send you a price soon.
           </p>
           {user?.role === "user" && (
-            <div className="mt-6 flex justify-center">
-              <EnableNotificationsButton />
+            <div className="mx-auto mt-6 max-w-lg space-y-4">
+              <NotificationInfoBanner />
+              <div className="flex justify-center">
+                <EnableNotificationsButton />
+              </div>
             </div>
           )}
           <PrimaryButton type="button" onClick={() => navigate("/request-quotation")} className="mt-7">

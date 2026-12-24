@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import EnableNotificationsButton from "./EnableNotificationsButton.jsx";
+import NotificationInfoBanner from "./NotificationInfoBanner.jsx";
 import {
   Alert,
   Card,
@@ -922,6 +923,11 @@ export default function CustomerDashboard({ user, userMenu }) {
         <NotificationBanners onPayNow={onPayNow} />
       )}
       <DashboardNavigation pathname={pathname} />
+      {user?.role === "user" && (
+        <div className="mb-5">
+          <NotificationInfoBanner />
+        </div>
+      )}
       {isPayment ? (
         <CustomerPaymentPage quotationId={paymentQuotationId} />
       ) : isHistory ? (
