@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import EnableNotificationsButton from "./EnableNotificationsButton.jsx";
 import NotificationInfoBanner from "./NotificationInfoBanner.jsx";
+import jerseyImg from "./assets/products/jersey.jpg";
+import keychainImg from "./assets/products/keychain.jpg";
+import mugImg from "./assets/products/mug.jpg";
 import {
   Alert,
   Card,
@@ -16,6 +19,12 @@ import {
   TabBar,
 } from "./components.jsx";
 import { hasInvoice, linkButtonClassName } from "./invoice.js";
+
+const productImages = {
+  Jersey: jerseyImg,
+  Keychain: keychainImg,
+  Mug: mugImg,
+};
 
 const categories = [
   { label: "Clothing", value: "Clothing", aliases: ["Clothing"] },
@@ -48,6 +57,7 @@ const clothingMaterials = {
 function ProductCriteria({ product }) {
   const category = product.category;
   let lines = [];
+  let addOns = [];
 
   if (category === "Clothing") {
     const name = product.product_name;
@@ -61,17 +71,19 @@ function ProductCriteria({ product }) {
           ? "155–280 GSM"
           : "180–320 GSM",
       });
-      lines.push({
-        label: "Add-ons",
-        value: "Extra size 3XL–10XL (+RM2 to +RM9/pc); Kids -RM2/pc; Collar +RM2/pc; Muslimah +RM5/pc; Long sleeve +RM2/pc",
-      });
+      addOns = [
+        "Extra Size (3XL–10XL): +RM2 to +RM9/pc",
+        "Kids Size: -RM2/pc",
+        "Collar: +RM2/pc",
+        "Muslimah: +RM5/pc",
+        "Long Sleeve: +RM2/pc",
+      ];
     } else {
       lines.push({ label: "Printing", value: "Sublimation, DTF Heat Press" });
       lines.push({ label: "Note", value: "No GSM or add-ons" });
     }
   } else if (category === "Banner") {
     lines = [
-      { label: "Products", value: "Banner, Bunting, Backdrop, Roll-Up Banner" },
       { label: "Finishing", value: "Eyelets / Hole, Rope, Pipe" },
       { label: "Size", value: "Width × Height (inches)" },
     ];
@@ -115,14 +127,31 @@ function ProductCriteria({ product }) {
   if (lines.length === 0) return null;
 
   return (
-    <dl className="space-y-1 text-xs leading-5 text-text-muted">
-      {lines.map((line) => (
-        <div key={line.label} className="flex min-w-0 gap-1.5">
-          <dt className="shrink-0 font-medium text-text-secondary">{line.label}:</dt>
-          <dd className="min-w-0">{line.value}</dd>
+    <div className="space-y-1.5 text-xs leading-5 text-text-muted">
+      <dl className="space-y-1">
+        {lines.map((line) => (
+          <div key={line.label} className="flex min-w-0 gap-1.5">
+            <dt className="shrink-0 font-medium text-text-secondary">{line.label}:</dt>
+            <dd className="min-w-0">{line.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {addOns.length > 0 && (
+        <div>
+          <p className="mb-1 font-medium text-text-secondary">Add-ons:</p>
+          <ul className="flex flex-wrap gap-1">
+            {addOns.map((addOn) => (
+              <li
+                key={addOn}
+                className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[11px] leading-4"
+              >
+                {addOn}
+              </li>
+            ))}
+          </ul>
         </div>
-      ))}
-    </dl>
+      )}
+    </div>
   );
 }
 
@@ -170,6 +199,59 @@ function formatPrice(price) {
         currency: "MYR",
       }).format(amount)
     : String(price ?? "XX.XX");
+}
+
+function getProductStartingPrice(product) {
+  const prices = {
+    Clothing: {
+      "T-Shirt": "RM 11.00/pc",
+      "Polo Shirt": "RM 13.00/pc",
+      Hoodie: "RM 40.00/pc",
+      Sweatshirt: "RM 37.00/pc",
+      Jacket: "RM 35.00/pc",
+      Jersey: "RM 13.00/pc",
+      Apron: "RM 12.00/pc",
+    },
+    Banner: {
+      Banner: "RM 0.02/sq inch",
+      Bunting: "RM 0.02/sq inch",
+      Backdrop: "RM 0.05/sq inch",
+      "Roll-Up Banner": "RM 150.00/pc",
+    },
+    Sticker: {
+      "Transparent Sticker": "RM 10.00/sheet",
+      "Waterproof Sticker": "RM 13.00/sheet",
+      "Label Sticker": "RM 5.00/sheet",
+      "PVC Outdoor Sticker": "RM 0.06/sq inch",
+    },
+    Booklet: {
+      "Wire-O-Ring Booklet": "RM 1.20/pc",
+      "Perfect Binding Booklet": "RM 1.20/pc",
+      "Saddle Stitch Booklet": "RM 1.20/pc",
+    },
+    "Flyers / Brochures": {
+      "A4 Flyer / Brochure": "RM 0.70/pc",
+      "A5 Flyer / Brochure": "RM 0.35/pc",
+      "DL Flyer / Brochure": "RM 0.35/pc",
+    },
+    "Gifts & Corporate Items": {
+      Mug: "RM 7.00/pc",
+      Keychain: "RM 2.00/pc",
+      Lanyard: "RM 4.00/pc",
+      Notebook: "RM 15.00/pc",
+      Pen: "RM 4.00/pc",
+      Tumbler: "RM 15.00/pc",
+      "USB Drive": "Price on request",
+      Calendar: "RM 1.50/pc",
+      "Non-Woven Bag": "RM 3.00/pc",
+    },
+    "Name Card": {
+      "Standard Name Card": "RM 15.00",
+      "Custom Name Card": "RM 15.00",
+    },
+  };
+
+  return prices[product.category]?.[product.product_name] || "Price on request";
 }
 
 function formatDate(value) {
@@ -333,10 +415,18 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation, head
                         key={`${product.category}-${product.product_name}`}
                         className="flex flex-col gap-3 p-4"
                       >
-                        <div
-                          aria-hidden="true"
-                          className="h-20 rounded-lg border border-dashed border-border-strong bg-background"
-                        />
+                        {productImages[product.product_name] ? (
+                          <img
+                            src={productImages[product.product_name]}
+                            alt={product.product_name}
+                            className="h-20 w-full rounded-lg object-cover"
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="h-20 rounded-lg border border-dashed border-border-strong bg-background"
+                          />
+                        )}
                         <div className="min-w-0 flex-1">
                           <h3 className="text-base font-semibold">
                             {product.product_name}
@@ -349,7 +439,7 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation, head
                           <p className="text-text-secondary">
                             Starting from{" "}
                             <span className="font-semibold text-text-primary">
-                              {formatPrice(product.placeholder_price)}
+                              {getProductStartingPrice(product)}
                             </span>
                           </p>
                           <p className="mt-0.5 text-xs text-text-muted">
