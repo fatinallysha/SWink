@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import EnableNotificationsButton from "./EnableNotificationsButton.jsx";
 import NotificationInfoBanner from "./NotificationInfoBanner.jsx";
+import jerseyImg from "./assets/products/jersey.jpg";
+import keychainImg from "./assets/products/keychain.jpg";
+import mugImg from "./assets/products/mug.jpg";
 import {
   Alert,
   Card,
@@ -16,6 +19,12 @@ import {
   TabBar,
 } from "./components.jsx";
 import { hasInvoice, linkButtonClassName } from "./invoice.js";
+
+const productImages = {
+  Jersey: jerseyImg,
+  Keychain: keychainImg,
+  Mug: mugImg,
+};
 
 const categories = [
   { label: "Clothing", value: "Clothing", aliases: ["Clothing"] },
@@ -34,6 +43,117 @@ const categories = [
   },
   { label: "Name Card", value: "Name Card", aliases: ["Name Card"] },
 ];
+
+const clothingMaterials = {
+  "T-Shirt": ["Microfiber", "Cotton"],
+  "Polo Shirt": ["Microfiber", "Polo Honeycomb"],
+  Hoodie: ["Baby Terry", "Fleece"],
+  Sweatshirt: ["Baby Terry", "Fleece"],
+  Jacket: ["Tricot", "Lycra"],
+  Jersey: ["Eyelet", "Interlock", "Lycra", "RJ", "Diamond", "MF Ultra"],
+  Apron: ["Polyester Cotton"],
+};
+
+function ProductCriteria({ product }) {
+  const category = product.category;
+  let lines = [];
+  let addOns = [];
+
+  if (category === "Clothing") {
+    const name = product.product_name;
+    const materials = clothingMaterials[name] || [];
+    lines.push({ label: "Materials", value: materials.join(", ") });
+    if (name !== "Apron") {
+      lines.push({ label: "Printing", value: "Sublimation, DTF Heat Press" });
+      lines.push({
+        label: "GSM",
+        value: ["T-Shirt", "Jersey", "Polo Shirt"].includes(name)
+          ? "155–280 GSM"
+          : "180–320 GSM",
+      });
+      addOns = [
+        "Extra Size (3XL–10XL): +RM2 to +RM9/pc",
+        "Kids Size: -RM2/pc",
+        "Collar: +RM2/pc",
+        "Muslimah: +RM5/pc",
+        "Long Sleeve: +RM2/pc",
+      ];
+    } else {
+      lines.push({ label: "Printing", value: "Sublimation, DTF Heat Press" });
+      lines.push({ label: "Note", value: "No GSM or add-ons" });
+    }
+  } else if (category === "Banner") {
+    lines = [
+      { label: "Finishing", value: "Eyelets / Hole, Rope, Pipe" },
+      { label: "Size", value: "Width × Height (inches)" },
+    ];
+  } else if (category === "Sticker") {
+    const types = ["Transparent", "Waterproof", "Label Sticker", "PVC Outdoor"];
+    lines = [{ label: "Types", value: types.join(", ") }];
+  } else if (category === "Booklet") {
+    lines = [
+      { label: "Cover", value: "Hard Cover, Soft Cover" },
+      { label: "Content", value: "Simili, Art Paper" },
+      { label: "Binding", value: "Wire-O-Ring, Perfect Binding, Saddle Stitch" },
+      { label: "Pages", value: "Including front and back cover" },
+    ];
+  } else if (category === "Flyers / Brochures") {
+    const size = product.product_name.startsWith("A4")
+      ? "A4"
+      : product.product_name.startsWith("A5")
+        ? "A5"
+        : "DL";
+    lines = [
+      { label: "Size", value: size },
+      { label: "Fold", value: "None, Bi-Fold, Tri-Fold, Z-Fold" },
+      { label: "Paper", value: "128 gsm, 157 gsm, 210 gsm" },
+    ];
+  } else if (category === "Gifts & Corporate Items") {
+    lines = [
+      { label: "Products", value: "Mug, Keychain, Lanyard, Notebook, Pen, Tumbler, USB Drive, Calendar" },
+      { label: "Printing", value: "UV Print, Laser Engraving, Sublimation, Silkscreen" },
+      { label: "Packaging", value: "Yes / No" },
+    ];
+  } else if (category === "Name Card") {
+    lines = [
+      { label: "Size", value: product.product_name.startsWith("Custom") ? "Custom" : "Standard" },
+      { label: "Paper", value: "260 gsm, 310 gsm, Art Card, Linen, Kraft" },
+      { label: "Printing", value: "Single / Double Sided" },
+      { label: "Corners", value: "Square / Rounded" },
+      { label: "Lamination", value: "Matte, Gloss, None" },
+    ];
+  }
+
+  if (lines.length === 0) return null;
+
+  return (
+    <div className="space-y-1.5 text-xs leading-5 text-text-muted">
+      <dl className="space-y-1">
+        {lines.map((line) => (
+          <div key={line.label} className="flex min-w-0 gap-1.5">
+            <dt className="shrink-0 font-medium text-text-secondary">{line.label}:</dt>
+            <dd className="min-w-0">{line.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {addOns.length > 0 && (
+        <div>
+          <p className="mb-1 font-medium text-text-secondary">Add-ons:</p>
+          <ul className="flex flex-wrap gap-1">
+            {addOns.map((addOn) => (
+              <li
+                key={addOn}
+                className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[11px] leading-4"
+              >
+                {addOn}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function dashboardPath(view, customerId) {
   return `/dashboard/${view}`;
@@ -79,6 +199,59 @@ function formatPrice(price) {
         currency: "MYR",
       }).format(amount)
     : String(price ?? "XX.XX");
+}
+
+function getProductStartingPrice(product) {
+  const prices = {
+    Clothing: {
+      "T-Shirt": "RM 11.00/pc",
+      "Polo Shirt": "RM 13.00/pc",
+      Hoodie: "RM 40.00/pc",
+      Sweatshirt: "RM 37.00/pc",
+      Jacket: "RM 35.00/pc",
+      Jersey: "RM 13.00/pc",
+      Apron: "RM 12.00/pc",
+    },
+    Banner: {
+      Banner: "RM 0.02/sq inch",
+      Bunting: "RM 0.02/sq inch",
+      Backdrop: "RM 0.05/sq inch",
+      "Roll-Up Banner": "RM 150.00/pc",
+    },
+    Sticker: {
+      "Transparent Sticker": "RM 10.00/sheet",
+      "Waterproof Sticker": "RM 13.00/sheet",
+      "Label Sticker": "RM 5.00/sheet",
+      "PVC Outdoor Sticker": "RM 0.06/sq inch",
+    },
+    Booklet: {
+      "Wire-O-Ring Booklet": "RM 1.20/pc",
+      "Perfect Binding Booklet": "RM 1.20/pc",
+      "Saddle Stitch Booklet": "RM 1.20/pc",
+    },
+    "Flyers / Brochures": {
+      "A4 Flyer / Brochure": "RM 0.70/pc",
+      "A5 Flyer / Brochure": "RM 0.35/pc",
+      "DL Flyer / Brochure": "RM 0.35/pc",
+    },
+    "Gifts & Corporate Items": {
+      Mug: "RM 7.00/pc",
+      Keychain: "RM 2.00/pc",
+      Lanyard: "RM 4.00/pc",
+      Notebook: "RM 15.00/pc",
+      Pen: "RM 4.00/pc",
+      Tumbler: "RM 15.00/pc",
+      "USB Drive": "Price on request",
+      Calendar: "RM 1.50/pc",
+      "Non-Woven Bag": "RM 3.00/pc",
+    },
+    "Name Card": {
+      "Standard Name Card": "RM 15.00",
+      "Custom Name Card": "RM 15.00",
+    },
+  };
+
+  return prices[product.category]?.[product.product_name] || "Price on request";
 }
 
 function formatDate(value) {
@@ -240,16 +413,35 @@ function ProductCatalogue({ customerId, quotationDraft, onRequestQuotation, head
                     {categoryProducts.map((product) => (
                       <Card
                         key={`${product.category}-${product.product_name}`}
-                        className="flex flex-col justify-between gap-4 p-4"
+                        className="flex flex-col gap-3 p-4"
                       >
-                        <h3 className="text-base font-semibold">
-                          {product.product_name}
-                        </h3>
+                        {productImages[product.product_name] ? (
+                          <div className="flex h-[180px] w-full items-center justify-center rounded-lg bg-neutral-100 p-2">
+                            <img
+                              src={productImages[product.product_name]}
+                              alt={product.product_name}
+                              className="h-full w-full object-contain"
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="h-[180px] rounded-lg border border-dashed border-border-strong bg-background"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-semibold">
+                            {product.product_name}
+                          </h3>
+                          <div className="mt-2">
+                            <ProductCriteria product={product} />
+                          </div>
+                        </div>
                         <div className="border-t border-border pt-3 text-sm">
                           <p className="text-text-secondary">
                             Starting from{" "}
                             <span className="font-semibold text-text-primary">
-                              {formatPrice(product.placeholder_price)}
+                              {getProductStartingPrice(product)}
                             </span>
                           </p>
                           <p className="mt-0.5 text-xs text-text-muted">
