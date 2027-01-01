@@ -36,7 +36,6 @@ import {
   getQuantityRules,
   normalizeBundleQuantity as getBundleQuantityAdjustment,
 } from "./pricingLogic.js";
-import QuoteAssistant from "./QuoteAssistant.jsx";
 import RegisterPage from "./RegisterPage.jsx";
 import UserMenu from "./UserMenu.jsx";
 
@@ -661,16 +660,6 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
     setShowFormError(false);
   }
 
-  // Fills the form from the AI assistant's reading of the customer's words.
-  function applyAssistant(result) {
-    if (result.serviceType !== serviceType) setArtworkFiles([]);
-    setServiceType(result.serviceType);
-    setDetails(result.details);
-    setErrors({});
-    setQuantityNotice("");
-    setShowFormError(false);
-  }
-
   function updateClothingType(option) {
     setDetails((current) => ({
       ...current,
@@ -946,8 +935,6 @@ function QuotationRequestPage({ onSubmitSuccess, userMenu }) {
                 onDismiss={() => setShowFormError(false)}
               />
             )}
-
-            <QuoteAssistant onApply={applyAssistant} />
 
             <SelectDropdown
               label="Type of Service"
