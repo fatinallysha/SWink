@@ -48,6 +48,10 @@ export const artworkUrl = (itemId) => `/api/admin/quotation-items/${itemId}/artw
 export const paymentReceiptUrl = (quotationId) =>
   `/api/admin/quotations/${quotationId}/payment-receipt`;
 
+export async function fetchSummary() {
+  return (await request("summary", withJson("POST", {}))).summary;
+}
+
 export async function fetchChats() {
   return (await request("chats")).chats;
 }

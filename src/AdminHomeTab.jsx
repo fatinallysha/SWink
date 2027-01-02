@@ -1,4 +1,5 @@
 import { fetchQuotations } from "./adminApi.js";
+import AdminSummaryCard from "./AdminSummaryCard.jsx";
 import { Card, EmptyState, PageTitle, PrimaryButton, SecondaryButton, StatusBadge } from "./components.jsx";
 import { formatDate } from "./dates.js";
 import LoadState from "./LoadState.jsx";
@@ -62,6 +63,8 @@ export default function AdminHomeTab({ user, onOpenQuotation, onViewAll }) {
           <p className="mt-2 text-4xl font-semibold tabular-nums text-text-primary">{pendingPayment.length}</p>
         </Card>
       </section>
+
+      <AdminSummaryCard />
 
       {!first ? (
         <Card className="px-4">

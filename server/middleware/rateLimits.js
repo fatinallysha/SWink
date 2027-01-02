@@ -24,6 +24,13 @@ export const chatLimiter = limiter({
   message: "You are sending messages too quickly. Please wait a moment.",
 });
 
+// Each AI summary uses the AI service's quota.
+export const summaryLimiter = limiter({
+  windowMs: 60 * 1000,
+  limit: 5,
+  message: "Please wait a minute before asking for another summary.",
+});
+
 // Quotation requests and payment receipts carry large file uploads.
 export const uploadLimiter = limiter({
   windowMs: 15 * 60 * 1000,

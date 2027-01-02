@@ -16,6 +16,8 @@ import {
 import { requireJson, requireRole } from "../middleware/auth.js";
 import { validateNewAdmin } from "../middleware/validateAuth.js";
 import { viewPaymentReceipt } from "../controllers/paymentController.js";
+import { createSummary } from "../controllers/summaryController.js";
+import { summaryLimiter } from "../middleware/rateLimits.js";
 
 const router = Router();
 
@@ -31,6 +33,7 @@ router.patch("/quotations/:quotationId/status", requireJson, updateQuotationStat
 router.patch("/quotations/:quotationId/price", requireJson, updateQuotationDeliveryFee);
 router.get("/quotation-items/:itemId/artwork", downloadArtwork);
 router.get("/quotations/:quotationId/payment-receipt", viewPaymentReceipt);
+router.post("/summary", summaryLimiter, requireJson, createSummary);
 router.get("/admins", listAdmins);
 router.post("/admins", requireJson, validateNewAdmin, createAdmin);
 
